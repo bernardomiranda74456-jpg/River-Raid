@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Eco — jogo de memória</title>
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --panel: #121829;
+      --panel-2: #1a2238;
+      --text: #e8ecf5;
+      --muted: #8a93ad;
+      --accent: #7c9cff;
+      --danger: #ff5c6c;
+      --gap: 14px;
+      --g-dim: #1b5a36; --g-lit: #3dff8a;
+      --r-dim: #6e1d29; --r-lit: #ff4d5e;
+      --y-dim: #7a5c0e; --y-lit: #ffd23f;
+      --b-dim: #1e3a7c; --b-lit: #4d8dff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: radial-gradient(120% 80% at 50% 0%, #141b31 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+      -webkit-user-select: none; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+      overflow: hidden;
+    }
+    header { text-align: center; margin-bottom: 10px; }
+    h1 {
+      font-size: 28px; letter-spacing: .28em; font-weight: 800;
+      background: linear-gradient(90deg, var(--g-lit), var(--b-lit));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    header p { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+    .scoreboard {
+      display: flex; gap: 10px; width: min(92vw, 520px); margin-bottom: 14px;
+    }
+    .score {
+      flex: 1; background: var(--panel); border: 1px solid #222b45; border-radius: 14px;
+      padding: 8px 12px; text-align: center;
+    }
+    .score span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; }
+    .score strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+
+    .board {
+      position: relative;
+      width: min(92vw, 56vh, 520px);
+      aspect-ratio: 1 / 1;
+      flex-shrink: 0;
+    }
+    .pad {
+      position: absolute;
+      width: calc(50% - var(--gap) / 2);
+      height: calc(50% - var(--gap) / 2);
+      background: var(--dim);
+      border-radius: 14px;
+      cursor: pointer;
+      touch-action: none;
+      transition: background .09s ease, box-shadow .09s ease, transform .09s ease;
+      box-shadow: inset 0 -6px 18px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.4);
+      outline: none;
+    }
+    .pad:focus-visible { box-shadow: 0 0 0 3px var(--text); }
+    .pad.green  { --dim: var(--g-dim); --lit: var(--g-lit); top: 0; left: 0; border-top-left-radius: 100%; }
+    .pad.red    { --dim: var(--r-dim); --lit: var(--r-lit); top: 0; right: 0; border-top-right-radius: 100%; }
+    .pad.yellow { --dim: var(--y-dim); --lit: var(--y-lit); bottom: 0; left: 0; border-bottom-left-radius: 100%; }
+    .pad.blue   { --dim: var(--b-dim); --lit: var(--b-lit); bottom: 0; right: 0; border-bottom-right-radius: 100%; }
+    .pad.lit {
+      background: var(--lit);
+      box-shadow: 0 0 40px 8px var(--lit), inset 0 0 30px rgba(255,255,255,.45);
+      transform: scale(1.02);
+    }
+    .board.locked .pad { cursor: default; }
+
+    .center {
+      position: absolute; left: 50%; top: 50%;
+      width: 48%; height: 48%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--bg);
+      padding: 7%;
+    }
+    /* 5 s countdown ring */
+    .center::before {
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), transparent 0);
+      opacity: var(--ring, 0);
+      transition: opacity .2s;
+      pointer-events: none;
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+    }
+    #start {
+      position: relative; z-index: 1;
+      width: 100%; height: 100%; border-radius: 50%; border: 0;
+      background: linear-gradient(180deg, var(--panel-2), var(--panel));
+      color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      transition: transform .08s;
+      -webkit-user-select: none; user-select: none;
+    }
+    #start:active { transform: scale(.96); }
+    #start:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+    #start .big { font-size: clamp(16px, 5.5vmin, 30px); line-height: 1.1; }
+    #start .small { font-size: clamp(10px, 2.6vmin, 13px); color: var(--muted); font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+    #start.playing .big { font-size: clamp(28px, 9vmin, 48px); font-variant-numeric: tabular-nums; }
+
+    .status {
+      margin-top: 16px; min-height: 48px; text-align: center;
+      font-size: 17px; font-weight: 600; width: min(92vw, 520px);
+    }
+    .status small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; margin-top: 2px; }
+    .status.error { color: var(--danger); }
+    .status.record { color: var(--y-lit); }
+
+    .controls {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      margin-top: auto; padding-top: 12px; width: min(92vw, 520px);
+    }
+    .toggle {
+      display: flex; align-items: center; gap: 10px; cursor: pointer;
+      background: var(--panel); border: 1px solid #222b45; border-radius: 999px;
+      padding: 10px 14px; font-size: 14px;
+    }
+    .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .toggle .track {
+      width: 38px; height: 22px; border-radius: 999px; background: #2a3350;
+      position: relative; transition: background .15s; flex-shrink: 0;
+    }
+    .toggle .track::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; transition: transform .15s;
+    }
+    .toggle input:checked + .track { background: var(--accent); }
+    .toggle input:checked + .track::after { transform: translateX(16px); }
+    .toggle input:focus-visible + .track { outline: 2px solid var(--text); outline-offset: 2px; }
+    .icon-btn {
+      width: 46px; height: 46px; border-radius: 50%; border: 1px solid #222b45;
+      background: var(--panel); color: var(--text); cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .icon-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-btn[aria-pressed="true"] { color: var(--muted); }
+    .icon-btn .on { display: block; } .icon-btn .off { display: none; }
+    .icon-btn[aria-pressed="true"] .on { display: none; } .icon-btn[aria-pressed="true"] .off { display: block; }
+
+    .hint { display: none; color: var(--muted); font-size: 12px; text-align: center; margin-top: 10px; }
+    @media (hover: hover) and (pointer: fine) { .hint { display: block; } }
+    kbd {
+      font-family: inherit; background: var(--panel-2); border: 1px solid #2a3350;
+      border-radius: 5px; padding: 1px 6px; font-size: 11px;
+    }
+
+    @media (max-height: 640px) {
+      header p { display: none; }
+      h1 { font-size: 22px; }
+      .status { margin-top: 10px; min-height: 40px; font-size: 15px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pad, #start, .toggle .track, .toggle .track::after { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ECO</h1>
+    <p>Repita a sequência de luzes e sons</p>
+  </header>
+
+  <div class="scoreboard" aria-label="Placar">
+    <div class="score"><span>Rodada</span><strong id="round">0</strong></div>
+    <div class="score"><span>Recorde</span><strong id="best">0</strong></div>
+  </div>
+
+  <div class="board locked" id="board">
+    <div class="pad green"  role="button" tabindex="0" aria-label="Verde (tecla 1 ou seta para cima)"      data-i="0"></div>
+    <div class="pad red"    role="button" tabindex="0" aria-label="Vermelho (tecla 2 ou seta para a direita)" data-i="1"></div>
+    <div class="pad yellow" role="button" tabindex="0" aria-label="Amarelo (tecla 3 ou seta para a esquerda)" data-i="2"></div>
+    <div class="pad blue"   role="button" tabindex="0" aria-label="Azul (tecla 4 ou seta para baixo)"      data-i="3"></div>
+    <div class="center" id="center">
+      <button id="start" type="button" aria-label="Iniciar jogo">
+        <span class="big">Iniciar</span>
+        <span class="small">toque aqui</span>
+      </button>
+    </div>
+  </div>
+
+  <p class="status" id="status" role="status" aria-live="polite">Toque em Iniciar para começar.</p>
+
+  <div class="controls">
+    <label class="toggle" title="Ligado: errou, acabou. Desligado: o jogo repete a sequência e dá outra chance.">
+      <input type="checkbox" id="strict">
+      <span class="track" aria-hidden="true"></span>
+      <span>Modo estrito</span>
+    </label>
+    <button class="icon-btn" id="mute" type="button" aria-label="Silenciar som" aria-pressed="false" title="Som">
+      <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 5 5"/><path d="m21 9-5 5"/></svg>
+    </button>
+  </div>
+  <p class="hint">Teclado: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> ou setas &nbsp;·&nbsp; <kbd>Espaço</kbd> inicia</p>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ---------- Configuração ----------
+    var INPUT_TIMEOUT_MS = 5000;             // tempo máximo entre toques do jogador
+    var FREQS = [415, 310, 252, 209];        // verde, vermelho, amarelo, azul (Hz)
+    var KEY_MAP = {
+      '1': 0, '2': 1, '3': 2, '4': 3,
+      ArrowUp: 0, ArrowRight: 1, ArrowLeft: 2, ArrowDown: 3
+    };
+    var STORAGE_BEST = 'eco.recorde';
+    var STORAGE_MUTE = 'eco.mudo';
+    var STORAGE_STRICT = 'eco.estrito';
+
+    // Velocidade de reprodução por rodada (tamanho da sequência).
+    function tempo(round) {
+      if (round >= 13) return { on: 260, gap: 110 };
+      if (round >= 9)  return { on: 340, gap: 140 };
+      if (round >= 5)  return { on: 440, gap: 180 };
+      return { on: 560, gap: 220 };
+    }
+
+    // ---------- Elementos ----------
+    var board = document.getElementById('board');
+    var pads = Array.prototype.slice.call(document.querySelectorAll('.pad'));
+    var center = document.getElementById('center');
+    var startBtn = document.getElementById('start');
+    var roundEl = document.getElementById('round');
+    var bestEl = document.getElementById('best');
+    var statusEl = document.getElementById('status');
+    var strictEl = document.getElementById('strict');
+    var muteBtn = document.getElementById('mute');
+
+    // ---------- Armazenamento (com try/catch) ----------
+    function load(key, fallback) {
+      try {
+        var v = localStorage.getItem(key);
+        return v === null ? fallback : v;
+      } catch (e) { return fallback; }
+    }
+    function save(key, value) {
+      try { localStorage.setItem(key, String(value)); } catch (e) { /* sem armazenamento */ }
+    }
+
+    // ---------- Estado ----------
+    var state = 'idle';          // idle | playing | awaiting | between | failing | paused | over
+    var sequence = [];
+    var userIndex = 0;
+    var best = parseInt(load(STORAGE_BEST, '0'), 10) || 0;
+    var muted = load(STORAGE_MUTE, '0') === '1';
+    var strict = load(STORAGE_STRICT, '0') === '1';
+    var playId = 0;              // invalida reproduções em andamento ao reiniciar
+    var timers = [];             // timeouts agendados (cancelados ao reiniciar)
+    var inputTimer = null;
+    var inputDeadline = 0;
+    var ringRaf = null;
+    var activePresses = {};      // pointerId/tecla -> índice do botão pressionado
+    var padTones = [null, null, null, null];
+    var seqTone = null;          // tom da reprodução automática
+    var startBest = 0;           // recorde no início da partida (para "novo recorde")
+
+    // ---------- Áudio (Web Audio API, criado só após o 1º toque) ----------
+    var ctx = null, master = null;
+    function ensureAudio() {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) {
+        try {
+          ctx = new AC();
+          master = ctx.createGain();
+          master.gain.value = 0.6;
+          master.connect(ctx.destination);
+        } catch (e) { ctx = null; return; }
+      }
+      if (ctx.state === 'suspended') { ctx.resume().catch(function () {}); }
+    }
+    function startTone(freq) {
+      if (muted || !ctx) return null;
+      try {
+        var t = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.5, t + 0.015);
+        osc.connect(g); g.connect(master);
+        osc.start(t);
+        var stopped = false;
+        return {
+          stop: function () {
+            if (stopped) return; stopped = true;
+            var t2 = Math.max(ctx.currentTime, t + 0.05);
+            g.gain.cancelScheduledValues(t2);
+            g.gain.setValueAtTime(0.5, t2);
+            g.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.08);
+            osc.stop(t2 + 0.1);
+          }
+        };
+      } catch (e) { return null; }
+    }
+    function playError() {
+      if (muted || !ctx) return;
+      try {
+        var t = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var filt = ctx.createBiquadFilter();
+        var g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(95, t);
+        osc.frequency.linearRampToValueAtTime(70, t + 0.7);
+        filt.type = 'lowpass'; filt.frequency.value = 420;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.7, t + 0.02);
+        g.gain.setValueAtTime(0.7, t + 0.5);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+        osc.connect(filt); filt.connect(g); g.connect(master);
+        osc.start(t); osc.stop(t + 0.8);
+      } catch (e) { /* ignora */ }
+    }
+    function stopAllTones() {
+      for (var i = 0; i < 4; i++) {
+        if (padTones[i]) { padTones[i].stop(); padTones[i] = null; }
+      }
+      if (seqTone) { seqTone.stop(); seqTone = null; }
+    }
+
+    // ---------- Vibração ----------
+    function vibrate(pattern) {
+      if (!navigator.vibrate) return;
+      try { navigator.vibrate(pattern); } catch (e) { /* ignora */ }
+    }
+
+    // ---------- Utilidades ----------
+    function later(ms, fn) {
+      var id = setTimeout(function () {
+        var k = timers.indexOf(id);
+        if (k !== -1) timers.splice(k, 1);
+        fn();
+      }, ms);
+      timers.push(id);
+      return id;
+    }
+    function clearTimers() {
+      timers.forEach(clearTimeout);
+      timers = [];
+    }
+    function setStatus(text, sub, cls) {
+      statusEl.className = 'status' + (cls ? ' ' + cls : '');
+      statusEl.textContent = text;
+      if (sub) {
+        var s = document.createElement('small');
+        s.textContent = sub;
+        statusEl.appendChild(s);
+      }
+    }
+    function setStart(big, small, playing) {
+      startBtn.className = playing ? 'playing' : '';
+      startBtn.children[0].textContent = big;
+      startBtn.children[1].textContent = small;
+      startBtn.setAttribute('aria-label', playing ? 'Rodada ' + big + '. Reiniciar jogo' : big);
+    }
+    function lightPad(i, on) { pads[i].classList.toggle('lit', on); }
+    function unlightAll() { for (var i = 0; i < 4; i++) lightPad(i, false); }
+    function setLocked(locked) { board.classList.toggle('locked', locked); }
+    function updateScore() {
+      roundEl.textContent = sequence.length;
+      bestEl.textContent = best;
+    }
+    function randomStep() {
+      if (window.crypto && crypto.getRandomValues) {
+        var a = new Uint8Array(1); crypto.getRandomValues(a); return a[0] & 3;
+      }
+      return Math.floor(Math.random() * 4);
+    }
+
+    // ---------- Temporizador de 5 s ----------
+    function armInputTimer() {
+      clearInputTimer();
+      inputDeadline = performance.now() + INPUT_TIMEOUT_MS;
+      inputTimer = setTimeout(function () { inputTimer = null; fail('timeout'); }, INPUT_TIMEOUT_MS);
+      center.style.setProperty('--ring', '1');
+      tickRing();
+    }
+    function clearInputTimer() {
+      if (inputTimer) { clearTimeout(inputTimer); inputTimer = null; }
+      if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
+      center.style.setProperty('--ring', '0');
+      center.style.setProperty('--p', '0');
+    }
+    function tickRing() {
+      var remaining = Math.max(0, inputDeadline - performance.now());
+      center.style.setProperty('--p', (remaining / INPUT_TIMEOUT_MS).toFixed(3));
+      if (remaining > 0 && inputTimer) ringRaf = requestAnimationFrame(tickRing);
+    }
+
+    // ---------- Fluxo do jogo ----------
+    function resetRun() {
+      playId++;
+      clearTimers();
+      clearInputTimer();
+      stopAllTones();
+      unlightAll();
+      activePresses = {};
+    }
+
+    function startGame() {
+      ensureAudio();
+      resetRun();
+      sequence = [];
+      userIndex = 0;
+      startBest = best;
+      state = 'between';
+      setLocked(true);
+      updateScore();
+      setStatus('Prepare-se…');
+      later(500, nextRound);
+    }
+
+    function nextRound() {
+      sequence.push(randomStep());
+      updateScore();
+      setStart(String(sequence.length), 'reiniciar', true);
+      playSequence();
+    }
+
+    function playSequence() {
+      var id = ++playId;
+      var t = tempo(sequence.length);
+      state = 'playing';
+      setLocked(true);
+      setStatus('Observe a sequência…', 'Rodada ' + sequence.length);
+      var k = 0;
+      function step() {
+        if (id !== playId) return;
+        if (k >= sequence.length) {
+          state = 'awaiting';
+          userIndex = 0;
+          setLocked(false);
+          setStatus('Sua vez!', 'Repita a sequência de ' + sequence.length + (sequence.length === 1 ? ' toque' : ' toques'));
+          armInputTimer();
+          return;
+        }
+        var i = sequence[k];
+        lightPad(i, true);
+        seqTone = startTone(FREQS[i]);
+        later(t.on, function () {
+          if (id !== playId) return;
+          lightPad(i, false);
+          if (seqTone) { seqTone.stop(); seqTone = null; }
+          k++;
+          later(t.gap, step);
+        });
+      }
+      later(600, step);
+    }
+
+    function roundComplete() {
+      state = 'between';
+      setLocked(true);
+      clearInputTimer();
+      if (sequence.length > best) {
+        best = sequence.length;
+        save(STORAGE_BEST, best);
+        updateScore();
+      }
+      setStatus('Certo!', 'Próxima rodada…');
+      later(800, function () {
+        releaseAllPresses();
+        nextRound();
+      });
+    }
+
+    function fail(reason, wrongPad) {
+      if (state !== 'awaiting') return;
+      state = 'failing';
+      playId++;              // cancela qualquer reprodução pendente
+      clearTimers();
+      clearInputTimer();
+      setLocked(true);
+      stopAllTones();
+      releaseAllPresses();
+      if (wrongPad !== undefined) {
+        lightPad(wrongPad, true);
+        later(400, function () { lightPad(wrongPad, false); });
+      }
+      ensureAudio();
+      playError();
+      vibrate([90, 50, 140]);
+      var completed = sequence.length - 1;
+      var why = reason === 'timeout' ? 'Tempo esgotado!' : 'Botão errado!';
+      if (strict) {
+        gameOver(why, completed);
+      } else {
+        setStatus(why, 'Observe de novo e tente outra vez.', 'error');
+        later(1300, function () { playSequence(); });
+      }
+    }
+
+    function gameOver(why, completed) {
+      state = 'over';
+      // "best" já foi atualizado a cada rodada concluída; compara com o início da partida.
+      var newRecord = completed > startBest;
+      updateScore();
+      roundEl.textContent = completed;
+      var pontos = completed + (completed === 1 ? ' rodada' : ' rodadas');
+      if (newRecord) {
+        setStatus('Novo recorde: ' + pontos + '!', why + ' Toque em Jogar de novo.', 'record');
+      } else {
+        setStatus('Fim de jogo — ' + pontos, why + ' Toque em Jogar de novo.', 'error');
+      }
+      setStart('Jogar de novo', 'pontuação: ' + completed, false);
+    }
+
+    // ---------- Entrada do jogador ----------
+    function pressPad(i, pressId) {
+      if (activePresses[pressId] !== undefined) return;    // repetição da mesma tecla/dedo
+      if (state !== 'awaiting') return;                    // bloqueado durante a reprodução
+      ensureAudio();
+      var expected = sequence[userIndex];
+      if (i !== expected) {
+        fail('wrong', i);
+        return;
+      }
+      activePresses[pressId] = i;
+      if (padTones[i]) padTones[i].stop();
+      padTones[i] = startTone(FREQS[i]);
+      lightPad(i, true);
+      vibrate(18);
+      userIndex++;
+      if (userIndex >= sequence.length) {
+        roundComplete();
+      } else {
+        armInputTimer();
+      }
+    }
+    function releasePress(pressId) {
+      var i = activePresses[pressId];
+      if (i === undefined) return;
+      delete activePresses[pressId];
+      // só apaga se nenhum outro dedo/tecla segura o mesmo botão
+      for (var k in activePresses) { if (activePresses[k] === i) return; }
+      lightPad(i, false);
+      if (padTones[i]) { padTones[i].stop(); padTones[i] = null; }
+    }
+    function releaseAllPresses() {
+      Object.keys(activePresses).forEach(releasePress);
+      activePresses = {};
+    }
+
+    pads.forEach(function (pad) {
+      var i = parseInt(pad.getAttribute('data-i'), 10);
+      pad.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (e.button !== undefined && e.button !== 0) return;
+        pressPad(i, 'p' + e.pointerId);
+      });
+      pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      pad.addEventListener('keydown', function (e) {
+        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); pressPad(i, 'focus' + i); }
+      });
+      pad.addEventListener('keyup', function (e) {
+        if (e.key === ' ' || e.key === 'Enter') releasePress('focus' + i);
+      });
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      window.addEventListener(ev, function (e) { releasePress('p' + e.pointerId); });
+    });
+    window.addEventListener('blur', releaseAllPresses);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var tag = (e.target && e.target.tagName) || '';
+      var onControl = tag === 'BUTTON' || tag === 'INPUT' || (e.target && e.target.classList && e.target.classList.contains('pad'));
+      if (KEY_MAP.hasOwnProperty(e.key)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        pressPad(KEY_MAP[e.key], 'k' + e.key);
+      } else if ((e.key === ' ' || e.key === 'Enter') && !onControl) {
+        e.preventDefault();
+        if (!e.repeat) startGame();
+      }
+    });
+    document.addEventListener('keyup', function (e) {
+      if (KEY_MAP.hasOwnProperty(e.key)) releasePress('k' + e.key);
+    });
+
+    // Desbloqueia o áudio no primeiro gesto do usuário (exigência do iOS Safari).
+    document.addEventListener('pointerdown', ensureAudio, { passive: true });
+
+    startBtn.addEventListener('click', function () { startGame(); });
+
+    // ---------- Opções ----------
+    strictEl.checked = strict;
+    strictEl.addEventListener('change', function () {
+      strict = strictEl.checked;
+      save(STORAGE_STRICT, strict ? '1' : '0');
+    });
+    function renderMute() {
+      muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      muteBtn.setAttribute('aria-label', muted ? 'Ativar som' : 'Silenciar som');
+      muteBtn.title = muted ? 'Som desligado' : 'Som ligado';
+    }
+    muteBtn.addEventListener('click', function () {
+      muted = !muted;
+      save(STORAGE_MUTE, muted ? '1' : '0');
+      stopAllTones();
+      renderMute();
+    });
+    renderMute();
+
+    // Aba em segundo plano: pausa e, ao voltar, repete a sequência da rodada atual.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (state === 'playing' || state === 'awaiting' || state === 'between' || state === 'failing') {
+          resetRun();
+          state = 'paused';
+          setLocked(true);
+          setStatus('Jogo pausado', 'Volte para continuar.');
+        }
+      } else if (state === 'paused') {
+        later(400, function () {
+          if (sequence.length === 0) nextRound(); else playSequence();
+        });
+      }
+    });
+
+    // ---------- Inicialização ----------
+    updateScore();
+    setStart('Iniciar', 'toque aqui', false);
+    if (!(window.AudioContext || window.webkitAudioContext)) {
+      setStatus('Toque em Iniciar para começar.', 'Seu navegador não suporta áudio; o jogo seguirá só com luzes.');
+    }
+  })();
+  </script>
+</body>
+</html>
