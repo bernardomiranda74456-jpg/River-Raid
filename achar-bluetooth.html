@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Achar Bluetooth</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    font: 17px/1.4 -apple-system, system-ui, sans-serif;
+    background: #0d1117; color: #e6edf3;
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+    transition: background .3s;
+  }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  #nome { color: #8b949e; min-height: 1.4em; text-align: center; }
+  #rssi { font-size: 96px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #unidade { color: #8b949e; margin-top: -10px; }
+  #rotulo { font-size: 28px; font-weight: 600; min-height: 1.4em; }
+  #barra { width: 100%; max-width: 420px; height: 26px; border-radius: 13px; background: #21262d; overflow: hidden; }
+  #nivel { height: 100%; width: 0; background: #2f81f7; transition: width .25s, background .25s; }
+  #detalhe { color: #8b949e; font-size: 14px; text-align: center; min-height: 2.8em; }
+  button {
+    font: inherit; font-weight: 600; color: #fff; background: #238636; border: 0;
+    border-radius: 14px; padding: 16px 22px; width: 100%; max-width: 420px;
+  }
+  button.sec { background: #30363d; }
+  #msg { color: #f0883e; text-align: center; max-width: 420px; }
+  #lista { width: 100%; max-width: 420px; list-style: none; padding: 0; margin: 0; }
+  #lista li { display: flex; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid #21262d; }
+  #lista b { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>Achar Bluetooth</h1>
+<div id="nome">Nenhum aparelho escolhido</div>
+<div id="rssi">––</div>
+<div id="unidade">dBm</div>
+<div id="rotulo"></div>
+<div id="barra"><div id="nivel"></div></div>
+<div id="detalhe"></div>
+<button id="escolher">Escolher aparelho</button>
+<button id="varrer" class="sec">Listar tudo por perto</button>
+<button id="som" class="sec">Som: desligado</button>
+<div id="msg"></div>
+<ul id="lista"></ul>
+
+<script>
+const $ = id => document.getElementById(id);
+const bt = navigator.bluetooth;
+let media = null, ultimo = 0, maximo = -Infinity, somLigado = false, ctx = null, timerBip = null;
+
+function msg(t) { $('msg').textContent = t || ''; }
+
+if (!bt) {
+  msg('Este navegador não dá acesso ao Bluetooth. No iPhone, abra esta página no app Bluefy.');
+  $('escolher').disabled = $('varrer').disabled = true;
+}
+
+function rotulo(r) {
+  if (r >= -45) return ['Encostado', '#2ea043'];
+  if (r >= -60) return ['Muito perto', '#7fb82e'];
+  if (r >= -72) return ['Perto', '#d29922'];
+  if (r >= -85) return ['Longe', '#db6d28'];
+  return ['Muito longe', '#da3633'];
+}
+
+function mostrar(r) {
+  media = media === null ? r : media * 0.6 + r * 0.4;   // suaviza a oscilação
+  ultimo = Date.now();
+  const m = Math.round(media);
+  if (m > maximo) maximo = m;
+  const [txt, cor] = rotulo(m);
+  $('rssi').textContent = m;
+  $('rotulo').textContent = txt;
+  $('rotulo').style.color = cor;
+  const pct = Math.max(0, Math.min(100, (m + 100) / 65 * 100));  // -100..-35 dBm
+  $('nivel').style.width = pct + '%';
+  $('nivel').style.background = cor;
+  $('detalhe').textContent = 'Leitura bruta: ' + r + ' dBm · Melhor até agora: ' + maximo + ' dBm';
+}
+
+setInterval(() => {
+  if (ultimo && Date.now() - ultimo > 6000) {
+    $('rotulo').textContent = 'Sem sinal';
+    $('rotulo').style.color = '#8b949e';
+    $('detalhe').textContent = 'Nenhuma leitura há ' + Math.round((Date.now() - ultimo) / 1000) + ' s. Melhor até agora: ' + maximo + ' dBm';
+  }
+}, 1000);
+
+// Bipe estilo contador Geiger: quanto mais perto, mais rápido.
+function bip() {
+  if (!somLigado) return;
+  let espera = 1500;
+  if (media !== null && Date.now() - ultimo < 6000) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.15;
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.06);
+    const perto = Math.max(0, Math.min(1, (media + 95) / 55));
+    espera = 1200 - perto * 1080;
+  }
+  timerBip = setTimeout(bip, espera);
+}
+$('som').onclick = () => {
+  somLigado = !somLigado;
+  $('som').textContent = 'Som: ' + (somLigado ? 'ligado' : 'desligado');
+  clearTimeout(timerBip);
+  if (somLigado) { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); bip(); }
+};
+
+$('escolher').onclick = async () => {
+  msg('');
+  try {
+    const dev = await bt.requestDevice({ acceptAllDevices: true });
+    $('nome').textContent = dev.name || 'Aparelho sem nome';
+    media = null; maximo = -Infinity; ultimo = 0;
+    $('rssi').textContent = '––'; $('rotulo').textContent = 'Aguardando sinal…';
+    if (!dev.watchAdvertisements) {
+      msg('Este navegador não informa a potência do aparelho escolhido. Tente "Listar tudo por perto".');
+      return;
+    }
+    dev.addEventListener('advertisementreceived', e => { if (typeof e.rssi === 'number') mostrar(e.rssi); });
+    await dev.watchAdvertisements();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') msg('Erro: ' + e.message);
+  }
+};
+
+// Alternativa: varredura geral, mostra todos os aparelhos e seus sinais.
+const vistos = new Map();
+$('varrer').onclick = async () => {
+  msg('');
+  if (!bt.requestLEScan) { msg('Este navegador não permite a varredura geral.'); return; }
+  try {
+    await bt.requestLEScan({ acceptAllAdvertisements: true, keepRepeatedDevices: true });
+    bt.addEventListener('advertisementreceived', e => {
+      if (typeof e.rssi !== 'number') return;
+      vistos.set(e.device.id, { nome: e.device.name || e.name || '(sem nome)', rssi: e.rssi, t: Date.now() });
+    });
+    setInterval(() => {
+      const agora = Date.now();
+      const itens = [...vistos.values()].filter(v => agora - v.t < 8000).sort((a, b) => b.rssi - a.rssi);
+      $('lista').innerHTML = '';
+      for (const v of itens) {
+        const li = document.createElement('li');
+        const s = document.createElement('span'); s.textContent = v.nome;
+        const b = document.createElement('b'); b.textContent = v.rssi + ' dBm';
+        li.append(s, b); $('lista').append(li);
+      }
+    }, 700);
+  } catch (e) { msg('Erro: ' + e.message); }
+};
+</script>
+</body>
+</html>
