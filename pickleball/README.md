@@ -39,9 +39,10 @@ adversária, um homem de pele clara e uma mulher de pele escura.
 
 ## Visual
 
-A partir da v57 o jogo usa arte gerada no vidIQ embutida na página: uma
-arquibancada fotográfica atrás da quadra (desenhada em perspectiva como um
-painel), a arte de capa atrás dos menus e o logo. Por cima da quadra entram
+A partir da v57 o jogo usa arte gerada no vidIQ embutida na página: a arte
+de capa atrás dos menus, o logo e, desde a v58, oito torcedores em três poses
+que povoam uma arquibancada desenhada de duas camadas e comemoram os pontos
+em onda. Por cima da quadra entram
 grão acrílico, sombras de sol dos jogadores e da bola, luz lateral, névoa de
 profundidade e vinheta. Tudo isso pode ser desligado em `PB.Renderer.FLAGS`.
 

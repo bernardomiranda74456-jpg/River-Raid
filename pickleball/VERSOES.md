@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v57)
+## App para iPhone (o jogo continua na v58)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,44 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v58
+
+Torcida de verdade, menor e viva; bonecos menos "Wii".
+
+- **A foto da arquibancada sai.** Era estática e, balançando inteira na
+  comemoração, parecia um terremoto. No lugar, oito torcedores gerados no
+  vidIQ (GPT Image 2.6, quatro painéis de 12 créditos), cada um em três
+  poses com o mesmo corpo e roupa: sentado, aplaudindo e de braços para o
+  alto. Recortados em `img/crowd.webp` (191 KB) com a tabela de quadros em
+  `js/crowd.js`.
+- **Arquibancada menor,** desenhada: duas camadas de assentos azuis (cinco
+  fileiras embaixo, quatro em cima) na inclinação de um estádio, muro de
+  concurso com trilho entre elas, duas escadas, cobertura branca com sombra
+  e um céu de verão acima. A fileira da frente nasce logo acima do painel de
+  patrocínio em qualquer orientação.
+- **Cada cadeira tem seu torcedor,** espelhado ou não, com relógio próprio:
+  balanço lento com a bola em jogo, uma ou outra cadeira aplaudindo a
+  qualquer momento, e depois de um ponto uma onda de braços para o alto que
+  percorre a arquibancada, cada um pulando no seu compasso; quanto maior o
+  ponto, mais gente entra. As fileiras de trás são pintadas antes, para as da
+  frente ficarem por cima.
+- **Desempenho:** a estrutura é uma camada fixa; as pessoas são repintadas
+  quadro sim, quadro não, enquanto só balançam, e todo quadro na
+  comemoração. 24,5 ms parado e 26,4 comemorando em pé no Chromium por
+  software, o mesmo da v57.
+- **Bonecos:** cabeça menor (raio 0,56 ft em vez de 0,70), ombros mais
+  largos, braços e coxas com perfil muscular, pescoço, gola de polo (V de
+  frente, faixa de costas), filete escuro contornando o tronco, olhos menores,
+  nariz, e brilho no alto do cabelo. Mesmo rig, mesma animação, mesma
+  personalização.
+- Folha de teste de um jogador gerado no vidIQ (12 créditos), visto de costas
+  como a câmera vê a dupla de perto, em seis poses: o mesmo atleta nas seis,
+  com transparência. Fica como estudo para a troca do rig por sprites, que
+  não entrou nesta versão.
+- App do iPhone: a mesma página, `bundleVersion` 58.
+
+Créditos do vidIQ gastos nesta versão: 60, todos na segunda conta.
 
 ## v57
 
