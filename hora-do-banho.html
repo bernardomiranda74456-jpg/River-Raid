@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hora do Banho</title>
+<meta name="claude:search" content="Hora do Banho é um jogo de quebra-cabeça com física de água e 50 fases. O jogador arrasta o dedo para cavar a terra e levar a água até o chuveiro de um bebê que espera na banheira, molhando três barquinhos no caminho e desviando de lama, esponjas e ralos. Visual de desenho animado em tons de areia, azul e menta. Jogo de cavar e guiar água, puzzle de líquidos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: um mundo só, claro; menu em coluna, jogo = barra + palco com canvas 9:14 */
+  color-scheme: light;
+  --mint: #bfe9e1;
+  --ink: #27304a;
+  --paper: #fff8ee;
+  --sun: #ff9f43;
+  --water: #35b6f2;
+  --mud: #6e4626;
+  --display: "Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--mint); color: var(--ink); font-family: var(--display);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+button {
+  font: 700 16px var(--display); color: var(--ink); background: var(--paper);
+  border: 3px solid var(--ink); border-radius: 14px; padding: 6px 12px; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink);
+}
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+button.big { font-size: 24px; padding: 10px 34px; background: var(--sun); }
+[hidden] { display: none !important; }
+
+#menu { height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 16px 28px; }
+#menu h1 { font-size: 44px; font-weight: 800; line-height: 1; text-align: center; text-wrap: balance;
+  color: var(--paper); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
+#menu p { font-size: 16px; font-weight: 500; text-align: center; max-width: 30ch; line-height: 1.25; }
+#hero { width: 220px; height: 170px; }
+#total { font-weight: 700; font-size: 18px; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 16px; }
+#grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 380px; }
+#grid button { padding: 4px 0 6px; font-size: 18px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#grid button[disabled] { opacity: .45; box-shadow: none; cursor: default; }
+#grid .dots { display: flex; gap: 3px; }
+#grid .dots i { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; }
+#grid .dots i.on { background: #ff6b5e; }
+
+#game { height: 100%; display: flex; flex-direction: column; }
+#hud { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+#hud button { font-size: 14px; padding: 4px 8px; white-space: nowrap; }
+#lvl { font-weight: 800; font-size: 17px; white-space: nowrap; }
+#boats { display: flex; gap: 2px; }
+#boats svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+#boats svg.on { fill: #ff6b5e; }
+#boats svg.lost { opacity: .3; }
+#meter { flex: 1; min-width: 30px; height: 16px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); overflow: hidden; }
+#meter i { display: block; height: 100%; width: 0; background: var(--water); }
+#stage { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; align-items: flex-start; }
+#cv { touch-action: none; display: block; border-radius: 10px; }
+#tip { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: max-content; max-width: 88%;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 4px 12px; font-size: 15px; font-weight: 700;
+  text-align: center; line-height: 1.2; pointer-events: none; transition: opacity .4s; }
+#tip.off { opacity: 0; }
+#over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(39,48,74,.45); padding: 16px; }
+#card { background: var(--paper); border: 4px solid var(--ink); border-radius: 22px; padding: 18px 20px; text-align: center;
+  display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 320px; box-shadow: 0 6px 0 var(--ink); }
+#card h2 { font-size: 30px; font-weight: 800; line-height: 1; text-wrap: balance; }
+#card p { font-size: 16px; font-weight: 500; }
+#card .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#oboats { display: flex; gap: 6px; }
+#oboats svg { width: 40px; height: 40px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+#oboats svg.on { fill: #ff6b5e; }
+@media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
+</style>
+</head>
+<body>
+<section id="menu">
+  <h1>Hora do Banho</h1>
+  <canvas id="hero" width="440" height="340"></canvas>
+  <p>O bebê está na banheira esperando. Cave a terra e leve a água até o chuveiro.</p>
+  <button class="big" id="bPlay">Jogar</button>
+  <div id="total">0 / 150 barquinhos</div>
+  <div id="grid"></div>
+</section>
+
+<section id="game" hidden>
+  <header id="hud">
+    <button id="bMenu">Fases</button>
+    <span id="lvl">Fase 1</span>
+    <span id="boats"></span>
+    <div id="meter" role="progressbar" aria-label="Água na banheira"><i></i></div>
+    <button id="bHint">Dica</button>
+    <button id="bSound" aria-label="Som ligado">&#9834;</button>
+    <button id="bRetry" aria-label="Recomeçar a fase">&#8635;</button>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="tip" class="off"></div>
+    <div id="over" hidden>
+      <div id="card">
+        <h2 id="oTitle"></h2>
+        <div id="oboats"></div>
+        <p id="oText"></p>
+        <div class="row">
+          <button id="oMenu">Fases</button>
+          <button id="oRetry">De novo</button>
+          <button id="oNext" class="big">Próxima</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script id="core">
+// ===================== núcleo: gerador de fases + simulação (sem DOM) =====================
+const W = 72, H = 112, ROOM = 24, CEIL = H - ROOM - 2;
+const EMPTY = 0, DIRT = 1, ROCK = 2, WATER = 3, MUD = 4, SPONGE = 5, DRAIN = 6, INLET = 7;
+
+function mulberry(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function lineCells(a, b) {
+  const out = []; let x = a[0], y = a[1];
+  const dx = Math.abs(b[0] - x), dy = Math.abs(b[1] - y), sx = x < b[0] ? 1 : -1, sy = y < b[1] ? 1 : -1;
+  let e = dx - dy;
+  for (;;) {
+    out.push([x, y]);
+    if (x === b[0] && y === b[1]) break;
+    const e2 = 2 * e;
+    if (e2 > -dy) { e -= dy; x += sx; }
+    if (e2 < dx) { e += dx; y += sy; }
+  }
+  return out;
+}
+
+// Gera a fase `idx` (0..49) a partir de uma semente. Devolve null se a geometria não couber.
+function gen(seed, idx) {
+  const rng = mulberry(seed * 7919 + idx * 104729 + 13);
+  const ri = n => Math.floor(rng() * n);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const mat = new Uint8Array(W * H).fill(DIRT), aux = new Uint8Array(W * H);
+  const set = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) mat[y * W + x] = v; };
+  const rect = (x0, y0, x1, y1, v) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, v); };
+  const get = (x, y) => (x < 0 || x >= W || y < 0 || y >= H) ? ROCK : mat[y * W + x];
+
+  rect(0, 0, W - 1, 1, ROCK); rect(0, 0, 1, H - 1, ROCK); rect(W - 2, 0, W - 1, H - 1, ROCK); rect(0, CEIL, W - 1, H - 1, ROCK);
+  const tubX = 15 + ri(W - 30);
+  rect(tubX - 2, CEIL, tubX + 1, CEIL, INLET);
+
+  const feat = { pockets: idx >= 5, mud: false, sponge: false, drain: false, mudPath: false };
+  const E = idx >= 28 && (idx % 2 === 0 || idx >= 42);
+  let nSh = idx < 3 ? 0 : idx < 8 ? 1 : idx < 18 ? 2 : 3;
+  if (E) nSh = Math.min(nSh, 2);
+
+  const pw = 18 + ri(8), ph = 7 + ri(3), px = 5 + ri(W - 10 - pw), py = 5;
+  rect(px, py, px + pw - 1, py + ph - 1, WATER);
+  const Y0 = py + ph + 3, Y1 = CEIL - 3;
+
+  // prateleiras de pedra com uma passagem de terra
+  const eCh = E ? ri(nSh + 1) : -1;
+  const wts = []; let wT = 0;
+  for (let c = 0; c <= nSh; c++) { const w = (c === eCh ? 1.9 : 1) + rng() * 0.25; wts.push(w); wT += w; }
+  const avail = (Y1 - Y0) - 3 * nSh;
+  const shY = [], gapX = []; let acc = 0, prevX = px + (pw >> 1);
+  for (let k = 0; k < nSh; k++) {
+    acc += wts[k];
+    shY.push(Y0 + Math.round(acc / wT * avail) + 3 * k);
+    let gx = 8 + ri(W - 16);
+    for (let t = 0; t < 20 && Math.abs(gx - prevX) < 14; t++) gx = 8 + ri(W - 16);
+    gapX.push(gx); prevX = gx;
+    rect(2, shY[k], W - 3, shY[k] + 2, ROCK);
+    rect(gx - 3, shY[k], gx + 3, shY[k] + 2, DIRT);
+  }
+
+  // rota da solução: traços {a,b,ph,safe}; ph 0 = antes (lama), ph 1 = água
+  const strokes = [];
+  const seg = (a, b, ph, safe) => strokes.push({ a, b, ph, safe });
+  let cur = [px + (pw >> 1), py + ph - 1];
+  let T = [cur[0], cur[1] + 4]; seg(cur, T, 1, false); cur = T;
+  let spongeCap = 1;
+  for (let c = 0; c <= nSh; c++) {
+    const G = c < nSh ? [gapX[c], shY[c] - 1] : [tubX, CEIL - 1];
+    if (c === eCh) {
+      const mx = clamp(cur[0] + (ri(2) ? 1 : -1) * (5 + ri(6)), 21, W - 22), my = cur[1] + 7;
+      const dir = G[0] >= mx ? 1 : -1, fy = my + 6, fx2 = mx + dir * 13;
+      if (G[1] < fy + 5) return null;
+      rect(mx - 4, my - 2, mx + 4, my + 2, MUD);
+      const sa = Math.min(mx - 3 * dir, fx2 + 3 * dir), sb = Math.max(mx - 3 * dir, fx2 + 3 * dir);
+      const n = sb - sa + 1, total = 45 + 6, base = Math.floor(total / n), extra = total % n;
+      for (let x = sa; x <= sb; x++) {
+        set(x, fy + 3, SPONGE); set(x, fy + 4, SPONGE);
+        aux[(fy + 3) * W + x] = base + ((x - sa) < extra ? 1 : 0);
+      }
+      spongeCap = base + 1;
+      seg([mx, my], [mx, fy], 0, false); seg([mx, fy], [fx2, fy], 0, false);
+      seg(cur, [mx, my - 4], 1, false); seg([mx, my - 4], [mx, my], 1, false);
+      seg([fx2, fy], G, 1, true);
+      feat.mudPath = feat.mud = feat.sponge = true;
+    } else seg(cur, G, 1, true);
+    if (c < nSh) { const B = [G[0], shY[c] + 3]; seg(G, B, 1, false); cur = B; }
+  }
+
+  // células da rota
+  const route = [], safeCells = [];
+  for (const s of strokes) for (const p of lineCells(s.a, s.b)) { route.push(p); if (s.safe) safeCells.push(p); }
+
+  // barquinhos
+  const boats = [];
+  const d2 = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]);
+  const usable = safeCells.slice(5, Math.max(6, safeCells.length - 7));
+  if (usable.length < 12) return null;
+  for (let b = 0; b < 3; b++) {
+    const f = [0.16, 0.5, 0.84][b] + (rng() - 0.5) * 0.14;
+    const p = usable[clamp(Math.round(f * (usable.length - 1)), 0, usable.length - 1)];
+    let placed = null;
+    if (feat.pockets && rng() < 0.8) {
+      const first = ri(2) ? 1 : -1;
+      for (const s of [first, -first]) {
+        const e = [p[0] + s * 7, p[1] + 1];
+        let ok = e[1] <= CEIL - 4 && e[0] > 5 && e[0] < W - 6;
+        if (ok) for (const q of lineCells(p, e)) {
+          for (let yy = -3; yy <= 3 && ok; yy++) for (let xx = -3; xx <= 3; xx++) if (get(q[0] + xx, q[1] + yy) !== DIRT) { ok = false; break; }
+          if (!ok) break;
+        }
+        if (ok) for (const q of route) if (d2(q, e) < 49 && d2(q, p) > 36) { ok = false; break; }
+        if (ok) for (const o of boats) if (d2(o, e) < 100) { ok = false; break; }
+        if (ok) { placed = e; strokes.push({ a: p, b: e, ph: 1, safe: false }); for (const q of lineCells(p, e)) route.push(q); break; }
+      }
+    }
+    if (!placed) { for (const o of boats) if (d2(o, p) < 64) return null; placed = [p[0], p[1]]; }
+    boats.push(placed);
+  }
+
+  // máscara reservada em volta da rota e das peças já postas
+  const res = new Uint8Array(W * H);
+  const stamp = (cx, cy, r) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (x >= 0 && x < W && y >= 0 && y < H && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) res[y * W + x] = 1; };
+  for (const p of route) stamp(p[0], p[1], 5);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const m = mat[y * W + x]; if (m === WATER || m === MUD || m === SPONGE) stamp(x, y, 4); }
+  const freeRect = (x0, y0, x1, y1, dirtOnly) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (x < 2 || x > W - 3 || y < 2 || y >= CEIL) return false;
+      if (res[y * W + x]) return false;
+      if (dirtOnly && mat[y * W + x] !== DIRT) return false;
+    }
+    return true;
+  };
+
+  // passagens falsas: uma esponja ou um ralo logo abaixo
+  if (idx >= 20) for (let k = 0; k < nSh; k++) {
+    if (rng() > 0.8) continue;
+    let g = -1;
+    for (let t = 0; t < 30; t++) { const c = 9 + ri(W - 18); if (Math.abs(c - gapX[k]) >= 15) { g = c; break; } }
+    if (g < 0) continue;
+    const y = shY[k], drain = idx >= 24 && ri(2) === 0;
+    if (drain) {
+      if (!freeRect(g - 7, y + 3, g + 7, y + 10, true)) continue;
+      rect(g - 3, y, g + 3, y + 2, DIRT);
+      rect(g - 5, y + 3, g - 5, y + 8, ROCK); rect(g + 5, y + 3, g + 5, y + 8, ROCK); rect(g - 5, y + 8, g + 5, y + 8, ROCK);
+      rect(g - 4, y + 7, g + 4, y + 7, DRAIN);
+      for (let x = g - 7; x <= g + 7; x++) for (let yy = y + 3; yy <= y + 10; yy++) res[yy * W + x] = 1;
+      feat.drain = true;
+    } else {
+      if (!freeRect(g - 6, y + 4, g + 6, y + 9, true)) continue;
+      rect(g - 3, y, g + 3, y + 2, DIRT);
+      for (let x = g - 4; x <= g + 4; x++) { set(x, y + 6, SPONGE); set(x, y + 7, SPONGE); aux[(y + 6) * W + x] = 4; }
+      spongeCap = Math.max(spongeCap, 4);
+      for (let x = g - 6; x <= g + 6; x++) for (let yy = y + 4; yy <= y + 9; yy++) res[yy * W + x] = 1;
+      feat.sponge = true;
+    }
+  }
+
+  // bolsões de lama perto do caminho
+  const nMud = idx >= 12 ? Math.min(4, 1 + Math.floor((idx - 12) / 9)) : 0;
+  for (let n = 0, t = 0; n < nMud && t < 400; t++) {
+    const cx = 7 + ri(W - 14), cy = Y0 + 2 + ri(CEIL - 8 - Y0), r = 3;
+    if (!freeRect(cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2, true)) continue;
+    let near = false;
+    for (const p of route) if (d2(p, [cx, cy]) < 13 * 13) { near = true; break; }
+    if (!near && t < 300) continue;
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + 1) set(x, y, MUD);
+    stamp(cx, cy, r + 4); n++; feat.mud = true;
+  }
+
+  // pedras soltas
+  const nRock = 3 + Math.floor(idx / 3);
+  for (let n = 0, t = 0; n < nRock && t < 300; t++) {
+    const cx = 5 + ri(W - 10), cy = Y0 + ri(CEIL - 4 - Y0), r = 2 + ri(3);
+    let ok = true;
+    for (let y = cy - r - 1; y <= cy + r + 1 && ok; y++) for (let x = cx - r - 1; x <= cx + r + 1; x++) {
+      const m = get(x, y);
+      if ((m !== DIRT && m !== ROCK) || res[y * W + x]) { ok = false; break; }
+    }
+    if (!ok) continue;
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) set(x, y, ROCK);
+    n++;
+  }
+
+  return { mat, aux, boats, tubX, strokes, feat, spongeCap, idx };
+}
+
+// ---- simulação de líquidos (autômato celular) ----
+function Sim(level, seed) {
+  this.mat = level.mat.slice(); this.aux = level.aux.slice();
+  this.stamp = new Uint8Array(W * H); this.tick = 0; this.rs = (seed | 0) || 1;
+  this.boats = level.boats.map(b => ({ x: b[0], y: b[1], state: 0, t: 0 }));
+  this.tub = 0; this.muddy = false; this.got = 0; this.lastEvent = 0; this.lastInflow = -999;
+}
+Sim.prototype.r = function () { let s = this.rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; this.rs = s; return s >>> 0; };
+Sim.prototype.dig = function (cx, cy, r) {
+  const m = this.mat; let n = 0;
+  for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, Math.ceil(cy + r)); y++)
+    for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, Math.ceil(cx + r)); x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      if (dx * dx + dy * dy <= r * r && m[y * W + x] === DIRT) { m[y * W + x] = EMPTY; n++; }
+    }
+  return n;
+};
+Sim.prototype.digLine = function (x0, y0, x1, y1, r) {
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2)); let n = 0;
+  for (let i = 0; i <= steps; i++) n += this.dig(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, r);
+  return n;
+};
+Sim.prototype.count = function (v) { let n = 0; const m = this.mat; for (let i = 0; i < m.length; i++) if (m[i] === v) n++; return n; };
+Sim.prototype.step = function () {
+  const m = this.mat, a = this.aux, st = this.stamp;
+  this.tick++;
+  const T = (this.tick % 255) + 1, ltr = (this.tick & 1) === 0;
+  for (let y = H - 2; y >= 1; y--) {
+    for (let k = 1; k < W - 1; k++) {
+      const x = ltr ? k : W - 1 - k, i = y * W + x, c = m[i];
+      if (c !== WATER && c !== MUD) continue;
+      if (st[i] === T) continue;
+      const dn = i + W, up = i - W, l = i - 1, r = i + 1;
+      const md = m[dn], ml = m[l], mr = m[r], mu = m[up];
+      if (md === DRAIN || ml === DRAIN || mr === DRAIN || mu === DRAIN) { m[i] = EMPTY; this.lastEvent = this.tick; continue; }
+      if (md === INLET || ml === INLET || mr === INLET) {
+        m[i] = EMPTY; if (c === WATER) this.tub++; else this.muddy = true;
+        this.lastEvent = this.lastInflow = this.tick; continue;
+      }
+      let sp = -1;
+      if (md === SPONGE && a[dn] > 0) sp = dn; else if (ml === SPONGE && a[l] > 0) sp = l;
+      else if (mr === SPONGE && a[r] > 0) sp = r; else if (mu === SPONGE && a[up] > 0) sp = up;
+      if (sp >= 0) { a[sp]--; m[i] = EMPTY; this.lastEvent = this.tick; continue; }
+      if (c === WATER && (md === MUD || ml === MUD || mr === MUD || mu === MUD) && (this.r() & 3) === 0) { m[i] = MUD; this.lastEvent = this.tick; }
+      let t = -1;
+      if (md === EMPTY) t = dn;
+      else {
+        let d = a[i] ? 1 : -1;
+        if (m[dn + d] === EMPTY && m[i + d] === EMPTY) t = dn + d;
+        else if (m[dn - d] === EMPTY && m[i - d] === EMPTY) { t = dn - d; d = -d; }
+        else if (m[i + d] === EMPTY) t = i + d;
+        else if (m[i - d] === EMPTY) { t = i - d; d = -d; }
+        else if ((this.r() & 7) === 0) d = -d;
+        a[i] = d > 0 ? 1 : 0;
+      }
+      if (t >= 0) { m[t] = m[i]; a[t] = a[i]; m[i] = EMPTY; st[t] = T; }
+    }
+  }
+  for (const b of this.boats) {
+    if (b.state) continue;
+    let w = false, mud = false;
+    for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) {
+      const v = m[(b.y + yy) * W + b.x + xx];
+      if (v === WATER) w = true; else if (v === MUD && xx >= -1 && xx <= 1 && yy >= -1 && yy <= 1) mud = true;
+    }
+    if (mud) { b.state = 2; b.t = this.tick; this.lastEvent = this.tick; }
+    else if (w) { b.state = 1; b.t = this.tick; this.got++; this.lastEvent = this.tick; }
+  }
+};
+
+// robô que executa a solução planejada; usado para validar as fases
+function solve(level, seed, br) {
+  const s = new Sim(level, seed);
+  for (const ph of [0, 1]) {
+    const ss = level.strokes.filter(k => k.ph === ph); if (!ss.length) continue;
+    for (const k of ss) s.digLine(k.a[0] + 0.5, k.a[1] + 0.5, k.b[0] + 0.5, k.b[1] + 0.5, br);
+    const t0 = s.tick; s.lastEvent = s.tick;
+    while (s.tick - s.lastEvent < 900 && s.tick - t0 < 14000) s.step();
+  }
+  return { tub: s.tub, muddy: s.muddy, got: s.got };
+}
+
+// [semente, água necessária] de cada fase, validadas pelo robô (ver hora-do-banho-fases.js)
+/*LEVELS*/const LEVELS = [[1,108],[1,102],[1,74],[1,109],[1,87],[3,82],[2,95],[1,103],[1,104],[1,136],[1,97],[1,102],[1,109],[1,83],[2,116],[1,115],[1,103],[1,106],[1,110],[1,107],[1,118],[1,99],[1,110],[1,130],[2,121],[1,106],[1,136],[1,105],[9,106],[1,91],[17,135],[1,136],[13,109],[1,126],[9,147],[1,158],[1,144],[2,97],[3,172],[1,104],[3,96],[1,117],[30,109],[12,150],[1,105],[6,175],[5,129],[11,164],[3,140],[4,139]];/*END*/
+const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INLET, gen, Sim, solve, LEVELS };
+</script>
+
+<script>
+// ===================== interface =====================
+(function () {
+  const $ = id => document.getElementById(id);
+  const BOAT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h20l-4 6H6z"/><path d="M11 3v10H4z"/><path d="M13 6v7h6z"/></svg>';
+  const KEY = 'hora-do-banho-v1';
+  let best = new Array(50).fill(-1);
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.best)) s.best.forEach((v, i) => { if (i < 50 && typeof v === 'number') best[i] = v; }); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ best })); } catch (e) {} };
+
+  // ---------- som ----------
+  let ac = null, soundOn = true;
+  function tone(f, d, type, vol, when) {
+    if (!soundOn) return;
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (when || 0);
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(vol || 0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d);
+    } catch (e) {}
+  }
+
+  // ---------- desenho do bebê e da banheira (unidades de célula) ----------
+  function drawBaby(c, x, y, r, mood, t) {
+    const skin = '#f6c7a2', line = '#27304a';
+    c.lineWidth = r * 0.09; c.strokeStyle = line; c.lineJoin = c.lineCap = 'round';
+    // braços
+    const up = mood === 'happy' ? -1 : 0.25, wob = Math.sin(t * 6) * 0.15 * (mood === 'happy' ? 1 : 0.2);
+    for (const s of [-1, 1]) {
+      c.beginPath(); c.moveTo(x + s * r * 0.75, y + r * 1.25);
+      c.quadraticCurveTo(x + s * r * 1.5, y + r * (1.2 + up * 0.3), x + s * r * (1.45 + wob), y + r * (0.9 + up * 1.1));
+      c.lineWidth = r * 0.42; c.strokeStyle = line; c.stroke(); c.lineWidth = r * 0.26; c.strokeStyle = skin; c.stroke();
+    }
+    c.lineWidth = r * 0.09; c.strokeStyle = line;
+    // corpo
+    c.fillStyle = skin; c.beginPath(); c.ellipse(x, y + r * 1.6, r * 0.95, r * 0.9, 0, 0, 7); c.fill(); c.stroke();
+    // orelhas e cabeça
+    for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * r * 0.98, y + r * 0.1, r * 0.2, 0, 7); c.fill(); c.stroke(); }
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
+    // cachinho
+    c.beginPath(); c.moveTo(x - r * 0.1, y - r * 0.98);
+    c.bezierCurveTo(x - r * 0.5, y - r * 1.6, x + r * 0.5, y - r * 1.7, x + r * 0.3, y - r * 1.2);
+    c.strokeStyle = '#8a5a34'; c.lineWidth = r * 0.14; c.stroke(); c.strokeStyle = line; c.lineWidth = r * 0.09;
+    // bochechas
+    c.fillStyle = 'rgba(255,120,120,.45)';
+    for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * r * 0.58, y + r * 0.32, r * 0.2, 0, 7); c.fill(); }
+    // olhos
+    c.fillStyle = line;
+    if (mood === 'happy') {
+      for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * r * 0.38, y - r * 0.02, r * 0.17, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    } else if (mood === 'yuck') {
+      for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.55, y - r * 0.15); c.lineTo(x + s * r * 0.22, y + r * 0.02); c.lineTo(x + s * r * 0.55, y + r * 0.12); c.stroke(); }
+    } else {
+      const blink = (t % 3.2) < 0.12;
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        if (blink) { c.moveTo(x + s * r * 0.38 - r * 0.14, y - r * 0.02); c.lineTo(x + s * r * 0.38 + r * 0.14, y - r * 0.02); c.stroke(); }
+        else { c.arc(x + s * r * 0.38, y - r * (mood === 'sad' ? 0 : 0.08), r * 0.13, 0, 7); c.fill(); }
+      }
+    }
+    // boca
+    c.beginPath();
+    if (mood === 'happy') { c.arc(x, y + r * 0.3, r * 0.3, 0.1, Math.PI - 0.1); c.closePath(); c.fillStyle = '#b5413c'; c.fill(); c.stroke(); }
+    else if (mood === 'sad') { c.arc(x, y + r * 0.62, r * 0.22, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); c.fillStyle = '#6fd0ff'; c.beginPath(); c.ellipse(x + r * 0.5, y + r * 0.3 + ((t * 1.5) % 1) * r * 0.5, r * 0.08, r * 0.13, 0, 0, 7); c.fill(); }
+    else if (mood === 'yuck') { c.moveTo(x - r * 0.3, y + r * 0.5); c.lineTo(x - r * 0.1, y + r * 0.4); c.lineTo(x + r * 0.1, y + r * 0.52); c.lineTo(x + r * 0.3, y + r * 0.42); c.stroke(); }
+    else { c.ellipse(x, y + r * 0.48, r * 0.1, r * 0.12, 0, 0, 7); c.fillStyle = '#b5413c'; c.fill(); }
+  }
+
+  // banheira com bebê; (x, top) em células, largura 24
+  function drawTub(c, x, top, fill, mood, t, muddy) {
+    const line = '#27304a', hw = 12, bot = top + 8;
+    // bebê atrás da borda
+    drawBaby(c, x, top - 3.4, 3.6, mood, t);
+    // corpo da banheira
+    c.lineWidth = 0.45; c.strokeStyle = line; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(x - hw, top); c.lineTo(x + hw, top);
+    c.quadraticCurveTo(x + hw, bot, x + hw - 4, bot); c.lineTo(x - hw + 4, bot); c.quadraticCurveTo(x - hw, bot, x - hw, top); c.closePath();
+    c.fillStyle = '#ffffff'; c.fill();
+    // água vista por um recorte
+    c.save(); c.clip();
+    const lvl = bot - 0.6 - fill * 6.6;
+    c.fillStyle = muddy ? '#8a5a34' : '#6fd0ff';
+    c.beginPath(); c.moveTo(x - hw, bot);
+    for (let i = 0; i <= 24; i++) c.lineTo(x - hw + i, lvl + Math.sin(t * 3 + i * 0.9) * 0.18 * (fill > 0 ? 1 : 0));
+    c.lineTo(x + hw, bot); c.closePath(); c.fill();
+    c.restore();
+    c.stroke();
+    // borda e pés
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.roundRect(x - hw - 1, top - 0.9, hw * 2 + 2, 1.8, 0.9); c.fill(); c.stroke();
+    c.fillStyle = '#ffcf5c';
+    for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * 7.5, bot + 0.7, 1, 0, 7); c.fill(); c.stroke(); }
+    if (mood === 'happy') {
+      c.fillStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 0.2;
+      for (let i = 0; i < 5; i++) {
+        const bx = x - 8 + i * 4 + Math.sin(t * 2 + i) * 0.8, by = top - 2 - ((t * 3 + i * 1.7) % 6);
+        c.beginPath(); c.arc(bx, by, 0.5 + (i % 3) * 0.25, 0, 7); c.fill(); c.stroke();
+      }
+    }
+  }
+
+  function drawRoom(c, tubX, fill, mood, t, raining, muddy) {
+    const top = HB.CEIL + 2, line = '#27304a';
+    c.fillStyle = '#d3efe8'; c.fillRect(0, top, HB.W, HB.H - top);
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.25; c.beginPath();
+    for (let x = 0; x <= HB.W; x += 4) { c.moveTo(x, top); c.lineTo(x, HB.H - 4); }
+    for (let y = top; y <= HB.H - 4; y += 4) { c.moveTo(0, y); c.lineTo(HB.W, y); }
+    c.stroke();
+    c.fillStyle = '#f2b98c'; c.fillRect(0, HB.H - 3, HB.W, 3);
+    c.fillStyle = line; c.fillRect(0, HB.H - 3.2, HB.W, 0.4); c.fillRect(0, top - 0.2, HB.W, 0.45);
+    // cano e chuveiro
+    c.lineWidth = 0.4; c.strokeStyle = line; c.fillStyle = '#b9c2d6';
+    c.beginPath(); c.rect(tubX - 1.1, HB.CEIL + 0.5, 2.2, 2.6); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(tubX - 1.4, top + 1); c.lineTo(tubX + 1.4, top + 1); c.lineTo(tubX + 3.6, top + 2.6); c.lineTo(tubX - 3.6, top + 2.6); c.closePath(); c.fill(); c.stroke();
+    if (raining) {
+      c.strokeStyle = muddy ? '#6e4626' : '#35b6f2'; c.lineWidth = 0.35; c.lineCap = 'round'; c.beginPath();
+      for (let j = 0; j < 7; j++) { const x = tubX - 3 + j, y = top + 3.2 + ((t * 18 + j * 2.3) % 5); c.moveTo(x, y); c.lineTo(x, y + 0.9); }
+      c.stroke();
+    }
+    drawTub(c, tubX, HB.H - 12, fill, mood, t, muddy);
+  }
+
+  function drawBoat(c, x, y, s) {
+    c.lineWidth = 0.3 * s; c.strokeStyle = '#27304a'; c.lineJoin = 'round';
+    c.fillStyle = '#ff6b5e'; c.beginPath(); c.moveTo(x - 2.4 * s, y + 0.3 * s); c.lineTo(x + 2.4 * s, y + 0.3 * s); c.lineTo(x + 1.5 * s, y + 1.7 * s); c.lineTo(x - 1.5 * s, y + 1.7 * s); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff8ee'; c.beginPath(); c.moveTo(x - 0.2 * s, y - 2.3 * s); c.lineTo(x - 0.2 * s, y - 0.1 * s); c.lineTo(x - 1.9 * s, y - 0.1 * s); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffcf5c'; c.beginPath(); c.moveTo(x + 0.3 * s, y - 1.6 * s); c.lineTo(x + 0.3 * s, y - 0.1 * s); c.lineTo(x + 1.6 * s, y - 0.1 * s); c.closePath(); c.fill(); c.stroke();
+  }
+
+  // ---------- menu ----------
+  const hero = $('hero'), hc = hero.getContext('2d');
+  function drawHero(t) {
+    hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, 440, 340);
+    hc.setTransform(13, 0, 0, 13, 220, 0);
+    drawTub(hc, 0, 15, 0.7, 'happy', t, false);
+  }
+  function buildMenu() {
+    const g = $('grid'); g.textContent = '';
+    let total = 0;
+    for (let i = 0; i < 50; i++) {
+      const b = document.createElement('button');
+      const open = i === 0 || best[i - 1] >= 0 || best[i] >= 0;
+      b.disabled = !open; b.setAttribute('aria-label', 'Fase ' + (i + 1));
+      const n = Math.max(0, best[i]); total += n;
+      b.innerHTML = '<span>' + (i + 1) + '</span><span class="dots">' + [0, 1, 2].map(k => '<i class="' + (k < n ? 'on' : '') + '"></i>').join('') + '</span>';
+      b.addEventListener('click', () => startLevel(i));
+      g.appendChild(b);
+    }
+    $('total').textContent = total + ' / 150 barquinhos';
+  }
+  function nextOpen() { for (let i = 0; i < 50; i++) if (best[i] < 0) return i; return 0; }
+  function showMenu() { screen = 'menu'; $('game').hidden = true; $('menu').hidden = false; buildMenu(); }
+
+  // ---------- jogo ----------
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const S = 4, BW = HB.W * S, BH = (HB.CEIL + 2) * S;
+  const buf = document.createElement('canvas'); buf.width = BW; buf.height = BH;
+  const bctx = buf.getContext('2d'), img = bctx.createImageData(BW, BH), px = img.data;
+  const cls = new Uint8Array(BW * BH), noise = new Uint8Array(BW * BH);
+  { const r = mulberry(99); for (let i = 0; i < noise.length; i++) noise[i] = r() * 256; }
+  const X0 = new Int16Array(BW), X1 = new Int16Array(BW), TX = new Float32Array(BW), Yy0 = new Int16Array(BH), Yy1 = new Int16Array(BH), TY = new Float32Array(BH);
+  for (let p = 0; p < BW; p++) { const f = (p - 1.5) / S, a = Math.floor(f); TX[p] = f - a; X0[p] = Math.max(0, a); X1[p] = Math.min(HB.W - 1, a + 1); }
+  for (let p = 0; p < BH; p++) { const f = (p - 1.5) / S, a = Math.floor(f); TY[p] = f - a; Yy0[p] = Math.max(0, a); Yy1[p] = Math.min(HB.H - 1, a + 1); }
+  const MAP = [0, 1, 2, 3, 4, 5, 6, 0], accW = new Float32Array(8);
+
+  let screen = 'menu', cur = 0, level = null, sim = null, need = 1, state = 'play', stateT = 0, hintT = 0, lastT = 0, accT = 0, gt = 0, cs = 1;
+  let pops = [];
+
+  function paint() {
+    const m = sim.mat, a = sim.aux, Wd = HB.W;
+    for (let y = 0; y < BH; y++) {
+      const r0 = Yy0[y] * Wd, r1 = Yy1[y] * Wd, ty = TY[y]; let o = y * BW;
+      for (let x = 0; x < BW; x++, o++) {
+        const A = MAP[m[r0 + X0[x]]], B = MAP[m[r0 + X1[x]]], C = MAP[m[r1 + X0[x]]], D = MAP[m[r1 + X1[x]]];
+        if (A === B && B === C && C === D) { cls[o] = A; continue; }
+        const tx = TX[x];
+        accW[A] = accW[B] = accW[C] = accW[D] = 0;
+        accW[A] += (1 - tx) * (1 - ty); accW[B] += tx * (1 - ty); accW[C] += (1 - tx) * ty; accW[D] += tx * ty;
+        let bestC = A, bw = accW[A];
+        if (accW[B] > bw) { bestC = B; bw = accW[B]; }
+        if (accW[C] > bw) { bestC = C; bw = accW[C]; }
+        if (accW[D] > bw) { bestC = D; }
+        cls[o] = bestC;
+      }
+    }
+    const cap = level.spongeCap;
+    for (let y = 0; y < BH; y++) {
+      let o = y * BW;
+      for (let x = 0; x < BW; x++, o++) {
+        const c = cls[o], n = noise[o];
+        const edge = (x > 0 && cls[o - 1] !== c) || (x < BW - 1 && cls[o + 1] !== c) || (y > 0 && cls[o - BW] !== c) || (y < BH - 1 && cls[o + BW] !== c);
+        let r, g, b;
+        if (c === 0) { r = 44; g = 54; b = 88; if (((x >> 3) + (y >> 3)) & 1) { r += 3; g += 3; b += 4; } }
+        else if (c === 1) {
+          if (edge) { r = 150; g = 96; b = 50; }
+          else { const v = (n & 15) - 8; r = 224 + v; g = 170 + v; b = 98 + v; if (n > 246) { r -= 34; g -= 34; b -= 30; } }
+        } else if (c === 2) {
+          if (edge) { r = 88; g = 94; b = 122; }
+          else { const v = (n & 7) - 4; r = 170 + v; g = 177 + v; b = 199 + v; if (n > 240) { r -= 24; g -= 24; b -= 22; } }
+        } else if (c === 3) {
+          if (y > 2 && cls[o - 2 * BW] === 0) { r = 196; g = 240; b = 255; } else { r = 64; g = 190; b = 246; }
+        } else if (c === 4) {
+          if (y > 2 && cls[o - 2 * BW] === 0) { r = 160; g = 112; b = 70; } else { r = 104 + (n & 7); g = 64; b = 34; }
+        } else if (c === 5) {
+          const q = a[Yy0[Math.min(BH - 1, y + 2)] * Wd + X0[Math.min(BW - 1, x + 2)]], f = cap ? q / cap : 0;
+          if (edge) { r = 150; g = 110; b = 30; }
+          else { r = 150 + 98 * f; g = 150 + 58 * f; b = 96 - 20 * f; if (n > 228) { r -= 40; g -= 40; b -= 20; } }
+        } else { if ((x >> 1) & 1) { r = 24; g = 28; b = 44; } else { r = 120; g = 128; b = 150; } }
+        const p = o * 4; px[p] = r; px[p + 1] = g; px[p + 2] = b; px[p + 3] = 255;
+      }
+    }
+    bctx.putImageData(img, 0, 0);
+  }
+
+  function resize() {
+    const st = $('stage'), w = st.clientWidth, h = st.clientHeight;
+    if (!w || !h) return;
+    const cw = Math.floor(Math.min(w, h * HB.W / HB.H)), ch = Math.floor(cw * HB.H / HB.W);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cs = cv.width / HB.W;
+  }
+  window.addEventListener('resize', resize);
+
+  function tipFor(lv) {
+    const f = lv.feat, i = lv.idx;
+    if (i === 0) return 'Arraste o dedo na terra e abra um caminho da água até o funil.';
+    if (i < 3) return 'Molhe os barquinhos no caminho.';
+    if (f.mudPath) return 'Primeiro leve a lama até a esponja. Depois solte a água.';
+    if (f.drain && i < 30) return 'O ralo engole tudo que cai nele.';
+    if (f.sponge && i < 26) return 'A esponja bebe a água que encosta nela.';
+    if (f.mud && i < 18) return 'A lama suja a água e afunda os barquinhos. Não cave até ela.';
+    if (i < 8) return 'A pedra não dá para cavar. Procure a passagem de terra.';
+    return '';
+  }
+  function startLevel(i) {
+    cur = i; const L = HB.LEVELS[i];
+    level = HB.gen(L[0], i); need = L[1];
+    sim = new HB.Sim(level, 1 + i);
+    state = 'play'; stateT = 0; hintT = 0; pops = []; accT = 0;
+    screen = 'game'; $('menu').hidden = true; $('game').hidden = false; $('over').hidden = true;
+    $('lvl').textContent = 'Fase ' + (i + 1);
+    const tip = tipFor(level), el = $('tip');
+    el.textContent = tip; el.classList.toggle('off', !tip);
+    clearTimeout(startLevel.t); startLevel.t = setTimeout(() => el.classList.add('off'), 6000);
+    resize(); hud();
+  }
+  function hud() {
+    $('boats').innerHTML = sim.boats.map(b => BOAT_SVG.replace('<svg', '<svg class="' + (b.state === 1 ? 'on' : b.state === 2 ? 'lost' : '') + '"')).join('');
+    $('meter').firstElementChild.style.width = Math.min(100, sim.tub / need * 100) + '%';
+  }
+  function finish(win, why) {
+    state = win ? 'won' : 'lost'; stateT = 0;
+    if (win) { best[cur] = Math.max(best[cur], sim.got); save(); [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.25, 'triangle', 0.09, k * 0.11)); }
+    else tone(160, 0.5, 'sawtooth', 0.06);
+    finish.why = why;
+  }
+  function showOver() {
+    const win = state === 'won';
+    $('oTitle').textContent = win ? 'Banho tomado!' : finish.why === 'mud' ? 'Eca, lama no banho!' : 'Faltou água';
+    $('oboats').innerHTML = [0, 1, 2].map(k => BOAT_SVG.replace('<svg', '<svg class="' + (win && k < sim.got ? 'on' : '') + '"')).join('');
+    $('oboats').hidden = !win;
+    $('oText').textContent = win ? (sim.got === 3 ? 'Todos os barquinhos molhados.' : sim.got + ' de 3 barquinhos. Dá para pegar todos.')
+      : finish.why === 'mud' ? 'A lama chegou no chuveiro. Mantenha ela longe da água.' : 'Não sobrou água para encher a banheira.';
+    $('oNext').hidden = !win || cur >= 49;
+    $('over').hidden = false;
+  }
+
+  function update() {
+    sim.step();
+    if (state !== 'play') return;
+    if (sim.muddy) return finish(false, 'mud');
+    if (sim.tub >= need) return finish(true);
+    if (sim.tick % 30 === 0 && sim.tub + sim.count(HB.WATER) < need) finish(false, 'dry');
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; gt += dt;
+    if (screen === 'menu') { drawHero(gt); return; }
+    accT += dt * 120; let n = 0;
+    const gotBefore = sim.got, lostBefore = sim.boats.filter(b => b.state === 2).length, tubBefore = sim.tub;
+    while (accT >= 1 && n < 6) { update(); accT -= 1; n++; }
+    if (accT > 6) accT = 0;
+    if (sim.got !== gotBefore) { tone(880, 0.12, 'triangle', 0.09); tone(1320, 0.18, 'triangle', 0.08, 0.08); }
+    if (sim.boats.filter(b => b.state === 2).length !== lostBefore) tone(120, 0.3, 'square', 0.05);
+    if (sim.tub !== tubBefore && sim.tick % 8 < 2) tone(700 + Math.random() * 500, 0.05, 'sine', 0.025);
+    if (sim.got !== gotBefore || sim.tub !== tubBefore || n) hud();
+    if (state !== 'play') { stateT += dt; if (stateT > 1.3 && $('over').hidden) showOver(); }
+    if (hintT > 0) hintT -= dt;
+
+    paint();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(buf, 0, 0, BW, BH, 0, 0, cv.width, BH / S * cs);
+    ctx.setTransform(cs, 0, 0, cs, 0, 0);
+    const raining = sim.tick - sim.lastInflow < 20;
+    const mood = state === 'won' ? 'happy' : state === 'lost' ? (finish.why === 'mud' ? 'yuck' : 'sad') : 'wait';
+    drawRoom(ctx, level.tubX, Math.min(1, sim.tub / need), mood, gt, raining, sim.muddy);
+    // funil
+    const fx = level.tubX, fyy = HB.CEIL;
+    ctx.lineWidth = 0.4; ctx.strokeStyle = '#27304a'; ctx.fillStyle = '#b9c2d6'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(fx - 3.4, fyy - 0.2); ctx.lineTo(fx - 2, fyy - 0.2); ctx.lineTo(fx - 1.1, fyy + 1.3); ctx.lineTo(fx - 1.1, fyy + 2); ctx.lineTo(fx - 3.4, fyy + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fx + 3.4, fyy - 0.2); ctx.lineTo(fx + 2, fyy - 0.2); ctx.lineTo(fx + 1.1, fyy + 1.3); ctx.lineTo(fx + 1.1, fyy + 2); ctx.lineTo(fx + 3.4, fyy + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // barquinhos
+    for (const b of sim.boats) {
+      const age = (sim.tick - b.t) / 60;
+      if (b.state === 0) drawBoat(ctx, b.x + 0.5, b.y + 0.5 + Math.sin(gt * 2 + b.x) * 0.2, 1);
+      else if (age < 1) { ctx.globalAlpha = 1 - age; drawBoat(ctx, b.x + 0.5, b.y + 0.5 - (b.state === 1 ? age * 5 : -age * 3), b.state === 1 ? 1 + age : 1 - age * 0.5); ctx.globalAlpha = 1; }
+    }
+    // dica
+    if (hintT > 0) {
+      const two = level.strokes.some(s => s.ph === 0);
+      ctx.lineCap = 'round'; ctx.setLineDash([1.2, 1.6]); ctx.lineDashOffset = -gt * 6; ctx.lineWidth = 0.8;
+      for (const ph of [1, 0]) {
+        ctx.strokeStyle = ph === 0 ? '#ff9f43' : '#ffffff'; ctx.beginPath();
+        for (const s of level.strokes) if (s.ph === ph) { ctx.moveTo(s.a[0] + 0.5, s.a[1] + 0.5); ctx.lineTo(s.b[0] + 0.5, s.b[1] + 0.5); }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      if (two) {
+        ctx.font = '800 4px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 0.9; ctx.strokeStyle = '#27304a';
+        for (const ph of [0, 1]) {
+          const s = level.strokes.find(k => k.ph === ph && (ph === 0 || k.safe)); if (!s) continue;
+          const lx = (s.a[0] + s.b[0]) / 2 + 0.5, ly = (s.a[1] + s.b[1]) / 2 - 3;
+          ctx.fillStyle = ph === 0 ? '#ff9f43' : '#ffffff'; ctx.strokeText(ph === 0 ? '1' : '2', lx, ly); ctx.fillText(ph === 0 ? '1' : '2', lx, ly);
+        }
+      }
+    }
+  }
+
+  // ---------- entrada ----------
+  let down = false, lx = 0, ly = 0, lastDigSnd = 0;
+  function pos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * HB.W, (e.clientY - r.top) / r.height * HB.H]; }
+  cv.addEventListener('pointerdown', e => {
+    if (state !== 'play') return;
+    e.preventDefault(); down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    [lx, ly] = pos(e); sim.dig(lx, ly, 2.6); $('tip').classList.add('off');
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!down || state !== 'play') return;
+    const [x, y] = pos(e); const n = sim.digLine(lx, ly, x, y, 2.6); lx = x; ly = y;
+    if (n && performance.now() - lastDigSnd > 70) { lastDigSnd = performance.now(); tone(180 + Math.random() * 80, 0.05, 'triangle', 0.03); }
+  });
+  const upH = () => { down = false; };
+  cv.addEventListener('pointerup', upH); cv.addEventListener('pointercancel', upH);
+
+  $('bPlay').addEventListener('click', () => startLevel(nextOpen()));
+  $('bMenu').addEventListener('click', showMenu); $('oMenu').addEventListener('click', showMenu);
+  $('bRetry').addEventListener('click', () => startLevel(cur)); $('oRetry').addEventListener('click', () => startLevel(cur));
+  $('oNext').addEventListener('click', () => startLevel(Math.min(49, cur + 1)));
+  $('bHint').addEventListener('click', () => { hintT = 5; });
+  $('bSound').addEventListener('click', () => { soundOn = !soundOn; $('bSound').style.opacity = soundOn ? 1 : 0.4; $('bSound').setAttribute('aria-label', soundOn ? 'Som ligado' : 'Som desligado'); });
+
+  window.__hb = { startLevel, get sim() { return sim; }, get level() { return level; } };
+  function boot(d) { buildMenu(); if (d && d.screen === 'game' && d.cur >= 0 && d.cur < 50) startLevel(d.cur); requestAnimationFrame(frame); }
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ screen, cur }));
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
