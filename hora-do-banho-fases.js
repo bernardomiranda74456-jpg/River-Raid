@@ -21,7 +21,7 @@ for (let idx = 0; idx < 50; idx++) {
     let min = Infinity, ok = true;
     for (const [s, br] of [[1, 2.5], [2, 2.2], [3, 3.0]]) {
       const r = HB.solve(HB.gen(seed, idx), s, br);
-      if (r.muddy || r.got !== 3 || r.tub < 50) { ok = false; break; }
+      if (r.muddy || r.got !== 3 || r.tub < 150) { ok = false; break; }
       min = Math.min(min, r.tub);
     }
     if (ok) found = [seed, Math.floor(min * f), lv.feat];
