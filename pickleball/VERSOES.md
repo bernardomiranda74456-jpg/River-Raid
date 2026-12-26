@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v58)
+## App para iPhone (o jogo continua na v59)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,36 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v59
+
+O seu jogador vira um atleta realista, animado por vídeo. Prévia: a parceira
+e os adversários continuam bonecos até a v60.
+
+- **Cada movimento é um clipe.** A partir de uma imagem só do atleta em
+  posição de espera, visto de costas, o modelo de vídeo do vidIQ (MiniMax H3,
+  480p, 4 s, 12 créditos por clipe) gerou dez movimentos: espera, corrida
+  lateral, corrida para a rede, recuo, forehand, backhand, smash, saque e os
+  dois dinks. Todo clipe parte da mesma pose e volta a ela, então um movimento
+  emenda no outro sem salto.
+- **Do clipe ao jogo** (`tools/sprites/`): `prep.py` recorta o atleta do fundo
+  quadro a quadro, medindo a cor do fundo em cada quadro, e tira a bolinha que
+  o modelo insiste em desenhar; `build.py` acha a passada inteira das corridas,
+  reamostra os golpes em volta do quadro de contato, ancora tudo entre os pés
+  e grava um atlas WebP por movimento em `img/spr/`, com a tabela em
+  `js/sprites.js`. São 164 quadros e 1,5 MB.
+- **No jogo,** o estado do jogador escolhe a tira e o quadro: a armação do
+  golpe acompanha a aproximação da bola, o contato cai a um terço do golpe,
+  as corridas andam no mesmo passo que o boneco usava, e a troca de um
+  movimento para outro é fundida em 60 ms. Sombra e anel continuam os do
+  jogo. Sem as imagens, ou com `PB.Renderer.FLAGS.sprites = false`, volta o
+  boneco.
+- **A preparação escolhe um lado e fica nele.** A previsão da bola muda um
+  pouco a cada quadro, e o corpo trocava de forehand para backhand no meio da
+  armação.
+- **Limite desta prévia:** a tela "Seu jogador" ainda mostra as opções do
+  boneco, que não valem para o atleta realista. A v60 troca a tela por
+  atletas prontos, com a cor da roupa à escolha.
 
 ## v58
 

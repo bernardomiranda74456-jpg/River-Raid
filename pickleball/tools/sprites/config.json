@@ -1,0 +1,80 @@
+{
+ "homem": {
+  "view": "back",
+  "bodyH": 240,
+  "loops": {
+   "idle": {
+    "lo": 6,
+    "hi": 106,
+    "minlen": 36,
+    "maxlen": 96,
+    "n": 16,
+    "long": true,
+    "planted": true
+   },
+   "lateral": {
+    "lo": 18,
+    "hi": 106,
+    "minlen": 8,
+    "maxlen": 40,
+    "n": 16,
+    "dir": 1,
+    "len": 12
+   },
+   "forward": {
+    "lo": 18,
+    "hi": 106,
+    "minlen": 13,
+    "maxlen": 40,
+    "n": 16,
+    "len": 17
+   },
+   "back": {
+    "lo": 9,
+    "hi": 70,
+    "minlen": 13,
+    "maxlen": 40,
+    "n": 16,
+    "len": 27
+   }
+  },
+  "strokes": {
+   "forehand": {
+    "S": 21,
+    "B": 45,
+    "C": 53,
+    "E": 84
+   },
+   "backhand": {
+    "S": 15,
+    "B": 30,
+    "C": 42,
+    "E": 66
+   },
+   "smash": {
+    "S": 24,
+    "B": 45,
+    "C": 51,
+    "E": 72
+   },
+   "dinkfh": {
+    "S": 30,
+    "B": 45,
+    "C": 57,
+    "E": 72
+   },
+   "dinkbh": {
+    "S": 9,
+    "B": 33,
+    "C": 54,
+    "E": 78,
+    "mirror": true
+   }
+  },
+  "serve": {
+   "H": 25,
+   "C": 31,
+   "E": 38
+  }
+ }
+}

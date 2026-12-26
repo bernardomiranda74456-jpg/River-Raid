@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const dir = path.join(__dirname, '..', 'js');
-for (const f of ['i18n', 'calls', 'logos', 'court', 'physics', 'shots', 'stroke', 'looks', 'match', 'ai', 'tutorial']) {
+for (const f of ['i18n', 'calls', 'logos', 'court', 'physics', 'shots', 'stroke', 'looks', 'sprites', 'match', 'ai', 'tutorial']) {
   vm.runInThisContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), { filename: f + '.js' });
 }
 const C = PB.Court;
@@ -1394,6 +1394,61 @@ test('uma força laranja cai funda e dentro', () => {
   const land = PB.Physics.predictLanding(m.ball, 5);
   ok(land && Math.abs(land.z) < C.HALF_L, 'a bola cai dentro');
   ok(land && Math.abs(land.z) > 14, 'e cai funda');
+});
+
+// ── sprite players ────────────────────────────────────────────────────────
+test('sprites: cada animação tem o seu atlas no disco e na página, com quadros coerentes', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const chars = Object.keys(PB.SPRITES);
+  ok(chars.length >= 1, 'há pelo menos um atleta');
+  for (const c of chars) {
+    const S = PB.SPRITES[c];
+    ok(S.view === 'back' || S.view === 'front', c + ': vista');
+    ok(S.bodyH > 60, c + ': altura do corpo');
+    for (const need of ['idle', 'lateral', 'forward', 'back', 'forehand', 'backhand', 'smash', 'dinkfh', 'dinkbh', 'serve']) {
+      ok(S.anims[need], c + ': falta a animação ' + need);
+    }
+    for (const [name, a] of Object.entries(S.anims)) {
+      const tag = c + '/' + name;
+      ok(fs.existsSync(path.join(__dirname, '..', 'img', 'spr', c + '-' + name + '.webp')), tag + ': atlas no disco');
+      ok(page.includes('id="' + a.img + '"'), tag + ': imagem na página');
+      ok(a.n >= 4 && a.cols >= 1 && a.cw > 20 && a.ch > 20, tag + ': quadros');
+      ok(a.ox > 0 && a.ox < a.cw && a.oy > a.ch * 0.6 && a.oy <= a.ch, tag + ': âncora entre os pés');
+      if (a.loop) ok(a.fps > 2 && a.fps <= 30, tag + ': ritmo do laço');
+      else if (name !== 'serve') ok(a.iB > 0 && a.iC > a.iB && a.iC < a.n - 1, tag + ': armar, contato e terminar em ordem');
+    }
+  }
+});
+
+test('sprites: cada jogador sabe que atleta é, a dupla de perto de costas e a de longe de frente', () => {
+  const m = mk({ format: 'doubles' });
+  const me = m.players[m.humanIdx];
+  eq(me.sprite, 'homem', 'o humano');
+  for (const p of m.players) {
+    ok(typeof p.sprite === 'string' && p.sprite.length > 0, 'jogador ' + p.id + ' tem atleta');
+    const S = PB.SPRITES[p.sprite];
+    if (S) eq(S.view, p.team === 0 ? 'back' : 'front', 'vista do jogador ' + p.id);
+  }
+  const rivals = m.players.filter(p => p.team === 1).map(p => p.sprite);
+  ok(new Set(rivals).size === rivals.length, 'adversários diferentes entre si');
+});
+
+test('a preparação escolhe um lado e não fica trocando a cada quadro', () => {
+  const m = mk({ format: 'doubles' });
+  const p = m.players[m.humanIdx];
+  midRally(m, 2, 3, 1);
+  p.x = 0; p.z = -15; p.swingT = 0; p.prep = 0; p.prepFore = null; p.prepKind = null;
+  const at = dx => { m.pred = { trace: [{ t: 0.2, x: p.x + dx, y: 2.5, z: p.z }] }; m.updateAnticipation(1 / 60); };
+  at(0.6);
+  eq(p.prepFore, true, 'bola à direita: forehand');
+  at(-0.6);
+  eq(p.prepFore, true, 'um pouco à esquerda: mantém o lado');
+  at(-1.6);
+  eq(p.prepFore, false, 'bem à esquerda: troca para o backhand');
+  at(0.1);
+  eq(p.prepFore, false, 'voltou um pouco: mantém');
+  at(0.8);
+  eq(p.prepFore, true, 'bem à direita: volta ao forehand');
 });
 
 // ── report ────────────────────────────────────────────────────────────────

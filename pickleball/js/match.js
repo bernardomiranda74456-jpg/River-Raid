@@ -188,6 +188,14 @@ PB.Match = (function () {
         else if (p.team === 0) p.look = L.CAST.mate;
         else p.look = L.CAST.rivals[(rival++) % L.CAST.rivals.length];
       }
+      // The athlete each one is drawn as, where the renderer has sprites: the
+      // near pair seen from behind, the far pair seen from the front.
+      rival = 0;
+      for (const p of this.players) {
+        if (p.ctrl === 'human') p.sprite = 'homem';
+        else if (p.team === 0) p.sprite = 'mulher';
+        else p.sprite = ['rival-homem', 'rival-mulher'][(rival++) % 2];
+      }
     }
 
     // ── helpers ────────────────────────────────────────────────────────────
@@ -881,7 +889,21 @@ PB.Match = (function () {
           for (const s of this.pred.trace) {
             if (C.sideOf(s.z) !== p.team) continue;
             if (s.y > 8) continue;
-            if (Math.hypot(s.x - p.x, s.z - p.z) < 4.2) { t = s.t; break; }
+            if (Math.hypot(s.x - p.x, s.z - p.z) < 4.2) {
+              t = s.t;
+              // which stroke the ball is asking for, so the wind-up shown before
+              // the hit is the wind-up of the stroke that follows
+              // Once a wind-up has a side it keeps it, unless the ball clearly
+              // asks for the other one: the forecast shifts a little every
+              // frame, and a body flipping between the two reads as a twitch.
+              const side = (s.x - p.x) * (p.team === 0 ? 1 : -1);
+              const kind = s.y > 5.4 ? 'over' : (Math.abs(p.z) < 9.5 && s.y < 3.2 ? 'soft' : 'ground');
+              if (p.prep < 0.05 || p.prepFore == null) p.prepFore = side >= -0.35;
+              else if (p.prepFore && side < -1.0) p.prepFore = false;
+              else if (!p.prepFore && side > 0.3) p.prepFore = true;
+              if (p.prep < 0.05 || !p.prepKind || kind === 'over' || p.prepKind === 'over') p.prepKind = kind;
+              break;
+            }
           }
         }
         const want = t >= 0 ? Math.max(0, 1 - t / 0.62) : 0;

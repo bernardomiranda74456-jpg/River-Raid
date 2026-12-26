@@ -888,6 +888,129 @@ PB.Renderer = (function () {
     },
   };
 
+  // ── sprite players ───────────────────────────────────────────────────────
+  // An athlete with sprites (PB.SPRITES) is drawn from them instead of the rig:
+  // every movement is a strip of frames cut from a short clip, anchored between
+  // the feet. What the player is doing picks the strip and the frame:
+  //   holding the ball to serve   the serve's first frame, then its swing
+  //   a hit on its way or landing the stroke: its wind-up follows `prep`, the
+  //                               forward swing reaches contact a third of the
+  //                               way through the swing, the rest is the finish
+  //   moving                      a run loop, sideways or along the court,
+  //                               stepped by the same phase the rig ran on
+  //   otherwise                   the waiting loop
+  // Every strip starts and ends in the ready pose, so one can follow any other;
+  // the change is also cross-faded over a few frames.
+  const SPR_FT = 5.4;           // an athlete standing ready is this tall, in feet
+  const SPR_BLEND = 0.06;       // s over which one movement fades into the next
+  const SPR_IMG = {};
+  function sprImg(id) {
+    let el = SPR_IMG[id];
+    if (el === undefined) el = SPR_IMG[id] = (typeof document !== 'undefined' && document.getElementById(id)) || null;
+    return el && el.complete && el.naturalWidth ? el : null;
+  }
+  const Sprite = {
+    // the athlete's sprite set, once its waiting loop has decoded
+    set(p) {
+      if (!Renderer.FLAGS.sprites) return null;
+      const S = PB.SPRITES;
+      const c = S && p.sprite && S[p.sprite];
+      return c && c.anims.idle && sprImg(c.anims.idle.img) ? c : null;
+    },
+
+    pick(p, c, cam, t) {
+      const A = c.anims;
+      const usable = a => a && sprImg(a.img) ? a : null;
+      const swinging = p.swingT > 0;
+      const serve = usable(A.serve);
+      if (serve && swinging && p.swingType === 'serve') {
+        // the serve leaves the hand the instant it is hit: straight into the swing
+        const u = Math.max(0, Math.min(1, 1 - p.swingT / 0.3));
+        return { a: serve, f: 1 + u * (serve.n - 2) };
+      }
+      if (serve && p.serveStance) return { a: serve, f: 0 };
+
+      const prep = p.prep || 0;
+      if (swinging || prep > 0.03) {
+        const kind = swinging ? (p.swingKind || 'ground') : (p.prepKind || 'ground');
+        const fore = swinging ? p.swingFore !== false : p.prepFore !== false;
+        const a = usable(kind === 'over' ? A.smash : kind === 'soft' ? (fore ? A.dinkfh : A.dinkbh)
+                                                                  : (fore ? A.forehand : A.backhand));
+        if (a) {
+          let f;
+          if (swinging) {
+            const prog = Math.max(0, Math.min(1, 1 - p.swingT / (p.swingDur || 0.42)));
+            const from = p._sprPrep && p._sprPrep.img === a.img ? p._sprPrep.f : a.iB * 0.6;
+            f = prog < 0.32 ? from + (a.iC - from) * (prog / 0.32)
+                            : a.iC + (a.n - 1 - a.iC) * ((prog - 0.32) / 0.68);
+          } else {
+            f = prep * a.iB;
+            p._sprPrep = { img: a.img, f };
+          }
+          return { a, f, mirror: !!a.mirror };
+        }
+      }
+      if (!swinging) p._sprPrep = null;
+
+      // running: with a little stickiness, so a diagonal does not flicker between strips
+      const sp = p.speedN || 0;
+      const run = p._sprRun || (p._sprRun = { on: false, lat: true });
+      run.on = run.on ? sp > 0.07 : sp > 0.15;
+      if (run.on) {
+        const mir = cam.side === 1 ? -1 : 1;
+        const sx = (p.vx || 0) * mir, sz = (p.vz || 0) * mir;      // screen right, and away from the camera
+        const ax = Math.abs(sx), az = Math.abs(sz);
+        run.lat = run.lat ? ax > az * 0.75 : ax > az * 1.35;
+        const cyc = ((p.runPhase || 0) / (Math.PI * 2)) % 1;
+        if (run.lat) {
+          const a = usable(A.lateral);
+          if (a) return { a, f: cyc * a.n, mirror: (sx < 0) !== ((a.dir || 1) < 0), loop: true };
+        } else {
+          // toward the net is away from the camera for the near pair, toward it for the far pair
+          const toNet = (c.view === 'back') === (sz > 0);
+          const a = usable(toNet ? A.forward : A.back) || usable(A.forward);
+          if (a) return { a, f: cyc * a.n, loop: true };
+        }
+      }
+      const a = A.idle;
+      return { a, f: (t + p.id * 1.7) * (a.fps || 8), loop: true };
+    },
+
+    blit(ctx, a, fi, x, y, k, mirror, alpha) {
+      const img = sprImg(a.img);
+      if (!img) return;
+      const sx = (fi % a.cols) * a.cw, sy = Math.floor(fi / a.cols) * a.ch;
+      const dw = a.cw * k, dh = a.ch * k;
+      ctx.save();
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      if (mirror) {
+        ctx.translate(x, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, sx, sy, a.cw, a.ch, -a.ox * k, y - a.oy * k, dw, dh);
+      } else {
+        ctx.drawImage(img, sx, sy, a.cw, a.ch, x - a.ox * k, y - a.oy * k, dw, dh);
+      }
+      ctx.restore();
+    },
+
+    draw(ctx, cam, p, base, s, isMe, c) {
+      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      const P = { s, X: v => base.x + v * s, Y: v => base.y - v * s };
+      Char.shadow(ctx, P, base, s, 0.8, isMe, p);
+      const cur = this.pick(p, c, cam, t);
+      const a = cur.a;
+      const fi = cur.loop ? ((Math.floor(cur.f) % a.n) + a.n) % a.n : Math.max(0, Math.min(a.n - 1, Math.round(cur.f)));
+      const k = (SPR_FT * s) / c.bodyH;
+      const st = p._spr || (p._spr = { key: '', last: null, prev: null, at: 0 });
+      const key = a.img + (cur.mirror ? '|m' : '');
+      if (key !== st.key) { st.prev = st.last; st.at = t; st.key = key; }
+      this.blit(ctx, a, fi, base.x, base.y, k, !!cur.mirror, 1);
+      const u = (t - st.at) / SPR_BLEND;
+      if (st.prev && u < 1) this.blit(ctx, st.prev.a, st.prev.fi, base.x, base.y, k, st.prev.mirror, 1 - u);
+      st.last = { a, fi, mirror: !!cur.mirror };
+    },
+  };
+
   function spaced(s) { return s.split('').join(' '); }
 
   // ── sponsor dressing ─────────────────────────────────────────────────────
@@ -1655,7 +1778,9 @@ PB.Renderer = (function () {
       const base = cam.proj(p.x, 0, p.z);
       const s = base.s;
       if (s <= 0 || base.cz <= 1) return;
-      Char.draw(ctx, cam, p, base, s, p === me);
+      const sprites = Sprite.set(p);
+      if (sprites) Sprite.draw(ctx, cam, p, base, s, p === me, sprites);
+      else Char.draw(ctx, cam, p, base, s, p === me);
     }
 
     drawBall(ctx, cam, m) {
@@ -2177,9 +2302,10 @@ PB.Renderer = (function () {
 
   // Every effect of the remaster can be switched off, for profiling and as a
   // way out on a phone that cannot keep up.
-  Renderer.FLAGS = { crowd: true, grain: true, light: true, vignette: true, sunShadows: true };
+  Renderer.FLAGS = { crowd: true, grain: true, light: true, vignette: true, sunShadows: true, sprites: true };
   Renderer.COL = COL;
   Renderer.Cam = Cam;
   Renderer.Char = Char;
+  Renderer.Sprite = Sprite;
   return Renderer;
 })();
