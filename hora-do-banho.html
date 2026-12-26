@@ -347,7 +347,7 @@ function Sim(level, seed) {
   this.mat = level.mat.slice(); this.aux = level.aux.slice();
   this.stamp = new Uint8Array(W * H); this.tick = 0; this.rs = (seed | 0) || 1;
   this.boats = level.boats.map(b => ({ x: b[0], y: b[1], state: 0, t: 0 }));
-  this.tub = 0; this.muddy = false; this.why = ''; this.got = 0; this.lastEvent = 0; this.lastInflow = -999;
+  this.tub = 0; this.muddy = false; this.why = ''; this.fx = []; this.got = 0; this.lastEvent = 0; this.lastInflow = -999;
 }
 Sim.prototype.r = function () { let s = this.rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; this.rs = s; return s >>> 0; };
 Sim.prototype.dig = function (cx, cy, r) {
@@ -397,10 +397,11 @@ Sim.prototype.step = function () {
         if ((md === GREEN || ml === GREEN || mr === GREEN || mu === GREEN) && (this.r() & 3) === 0) { m[i] = GREEN; this.lastEvent = this.tick; }
         else if ((md === MUD || ml === MUD || mr === MUD || mu === MUD) && (this.r() & 3) === 0) { m[i] = MUD; this.lastEvent = this.tick; }
       }
+      if ((a[i] & 2) && md !== EMPTY) { a[i] &= 1; if (this.fx.length < 96) this.fx.push(x, y, m[i]); }
       let t = -1;
       if (md === EMPTY) t = dn;
       else {
-        let d = a[i] ? 1 : -1;
+        let d = (a[i] & 1) ? 1 : -1;
         if (m[dn + d] === EMPTY && m[i + d] === EMPTY) t = dn + d;
         else if (m[dn - d] === EMPTY && m[i - d] === EMPTY) { t = dn - d; d = -d; }
         else if (m[i + d] === EMPTY) t = i + d;
@@ -408,7 +409,7 @@ Sim.prototype.step = function () {
         else if ((this.r() & 7) === 0) d = -d;
         a[i] = d > 0 ? 1 : 0;
       }
-      if (t >= 0) { m[t] = m[i]; a[t] = a[i]; m[i] = EMPTY; st[t] = T; }
+      if (t >= 0) { m[t] = m[i]; a[t] = t === dn ? (a[i] | 2) : (a[i] & 1); m[i] = EMPTY; st[t] = T; }
     }
   }
   for (const b of this.boats) {
@@ -630,13 +631,31 @@ const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INL
   const X0 = new Int16Array(BW), X1 = new Int16Array(BW), TX = new Float32Array(BW), Yy0 = new Int16Array(BH), Yy1 = new Int16Array(BH), TY = new Float32Array(BH);
   for (let p = 0; p < BW; p++) { const f = (p + 0.5) / S - 0.5, a = Math.floor(f); TX[p] = f - a; X0[p] = Math.max(0, a); X1[p] = Math.min(HB.W - 1, a + 1); }
   for (let p = 0; p < BH; p++) { const f = (p + 0.5) / S - 0.5, a = Math.floor(f); TY[p] = f - a; Yy0[p] = Math.max(0, a); Yy1[p] = Math.min(HB.H - 1, a + 1); }
-  const MAP = [0, 1, 2, 3, 4, 5, 6, 0, 7, 8], accW = new Float32Array(9);
+  const MAP = [0, 1, 2, 0, 0, 5, 6, 0, 7, 0], accW = new Float32Array(9);
+  // campos suavizados dos líquidos (água, lama, verde), total e profundidade, por célula
+  const NC = HB.W * HB.H, FWt = new Float32Array(NC), FMd = new Float32Array(NC), FGr = new Float32Array(NC), FT = new Float32Array(NC), DP = new Float32Array(NC);
+  const THR = 2.6;
+  function fields() {
+    const m = sim.mat, Wd = HB.W;
+    FWt.fill(0); FMd.fill(0); FGr.fill(0); FT.fill(0);
+    for (let y = 1; y < HB.H - 1; y++) for (let x = 1; x < Wd - 1; x++) {
+      const i = y * Wd + x, v = m[i];
+      if (v !== 3 && v !== 4 && v !== 9) continue;
+      const F = v === 3 ? FWt : v === 4 ? FMd : FGr;
+      F[i] += 6; F[i - 1] += 2; F[i + 1] += 2; F[i - Wd] += 2; F[i + Wd] += 2;
+      F[i - Wd - 1] += 1; F[i - Wd + 1] += 1; F[i + Wd - 1] += 1; F[i + Wd + 1] += 1;
+    }
+    for (let i = 0; i < NC; i++) FT[i] = FWt[i] + FMd[i] + FGr[i];
+    for (let x = 0; x < Wd; x++) { let run = 0; for (let y = 0; y < HB.H; y++) { const v = m[y * Wd + x]; run = (v === 3 || v === 4 || v === 9) ? Math.min(run + 1, 7) : 0; DP[y * Wd + x] = run; } }
+  }
 
   let screen = 'menu', cur = 0, level = null, sim = null, need = 1, state = 'play', stateT = 0, hintT = 0, lastT = 0, accT = 0, gt = 0, cs = 1;
-  let pops = [];
+  let pops = [], parts = [];
 
-  function paint() {
+  function paint(t) {
     const m = sim.mat, a = sim.aux, Wd = HB.W;
+    fields();
+    const scroll = (t * 14 | 0) % BH;
     for (let y = 0; y < BH; y++) {
       const r0 = Yy0[y] * Wd, r1 = Yy1[y] * Wd, ty = TY[y]; let o = y * BW;
       for (let x = 0; x < BW; x++, o++) {
@@ -656,26 +675,60 @@ const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INL
     const B1 = BW, B2 = 2 * BW, B4 = 4 * BW, B6 = 6 * BW;
     for (let y = 0; y < BH; y++) {
       let o = y * BW;
+      const r0 = Yy0[y] * Wd, r1 = Yy1[y] * Wd, ty = TY[y];
       for (let x = 0; x < BW; x++, o++) {
         const c = cls[o], n = noise[o];
         const upC = y >= 4 ? cls[o - B4] : c, dnC = y < BH - 4 ? cls[o + B4] : c;
         let r, g, b;
         if (c === 0) {
-          // cavidade cavada: terra escura azulada, com sombra debaixo do que é sólido
-          if (tD) { const ti = ((y & 255) << 8 | (x & 255)) << 2; r = tD[ti] * 0.2 + 12; g = tD[ti + 1] * 0.2 + 16; b = tD[ti + 2] * 0.25 + 40; }
-          else { r = 40 + (n & 3); g = 46 + (n & 3); b = 78 + (n & 7); }
-          const sc = y >= 6 ? cls[o - B6] : 0;
-          if (sc === 1 || sc === 2 || sc === 5 || sc === 7) { r *= 0.68; g *= 0.68; b *= 0.72; }
-        } else if (c === 3 || c === 4 || c === 8) {
-          const top2 = y >= 2 && cls[o - B2] === 0, top4 = upC === 0;
-          if (c === 3) {
-            if (top2) { r = 228; g = 249; b = 255; } else if (top4) { r = 128; g = 214; b = 255; } else { r = 50; g = 172; b = 244; if (n > 250) { r = 150; g = 225; b = 255; } }
-          } else if (c === 4) {
-            if (top2) { r = 178; g = 128; b = 84; } else if (top4) { r = 136; g = 90; b = 54; } else { r = 106 + (n & 7); g = 64 + (n & 3); b = 34; if (n > 250) { r = 70; g = 42; b = 22; } }
-          } else {
-            if (top2) { r = 226; g = 255; b = 140; } else if (top4) { r = 164; g = 228; b = 66; } else { r = 112; g = 196; b = 36; if (n > 249) { r = 200; g = 245; b = 110; } }
+          const i00 = r0 + X0[x], i01 = r0 + X1[x], i10 = r1 + X0[x], i11 = r1 + X1[x];
+          let liquid = false;
+          if (FT[i00] + FT[i01] + FT[i10] + FT[i11] > 0) {
+            const tx = TX[x], w00 = (1 - tx) * (1 - ty), w01 = tx * (1 - ty), w10 = (1 - tx) * ty, w11 = tx * ty;
+            const fw = FWt[i00] * w00 + FWt[i01] * w01 + FWt[i10] * w10 + FWt[i11] * w11;
+            const fm = FMd[i00] * w00 + FMd[i01] * w01 + FMd[i10] * w10 + FMd[i11] * w11;
+            const fg = FGr[i00] * w00 + FGr[i01] * w01 + FGr[i10] * w10 + FGr[i11] * w11;
+            const tot = fw + fm + fg;
+            if (tot > THR) {
+              liquid = true;
+              const e = tot - THR, kind = fw >= fm && fw >= fg ? 0 : fm >= fg ? 1 : 2;
+              let d = (DP[i00] * w00 + DP[i01] * w01 + DP[i10] * w10 + DP[i11] * w11) / 5; if (d > 1) d = 1;
+              const sh = Math.sin(x * 0.085 + t * 2.3 + y * 0.03) + Math.sin(y * 0.12 - t * 1.9 + x * 0.045);
+              const bub = noise[((y + scroll) % BH) * BW + x];
+              if (kind === 0) {
+                if (e < 0.9) { r = 22; g = 98; b = 196; }
+                else if (e < 2.4) { r = 214; g = 244; b = 255; }
+                else {
+                  r = 92 - 56 * d; g = 204 - 64 * d; b = 252 - 22 * d;
+                  if (sh > 1.5) { r += 54; g += 34; b += 6; } else if (sh < -1.6) { r -= 12; g -= 16; b -= 10; }
+                  if (bub > 252) { r = 232; g = 250; b = 255; }
+                }
+              } else if (kind === 1) {
+                if (e < 0.9) { r = 54; g = 30; b = 14; }
+                else if (e < 2.2) { r = 186; g = 134; b = 88; }
+                else {
+                  r = 132 - 34 * d; g = 84 - 24 * d; b = 46 - 14 * d;
+                  if (sh > 1.5) { r += 22; g += 16; b += 10; }
+                  if (bub > 250) { r = 74; g = 44; b = 22; }
+                }
+              } else {
+                if (e < 0.9) { r = 38; g = 108; b = 8; }
+                else if (e < 2.4) { r = 232; g = 255; b = 150; }
+                else {
+                  r = 150 - 46 * d; g = 222 - 40 * d; b = 48 - 20 * d;
+                  if (sh > 1.5) { r += 40; g += 24; b += 30; }
+                  if (bub > 249) { r = 222; g = 252; b = 140; }
+                }
+              }
+            }
           }
-          if (dnC !== c && dnC !== 0) { r *= 0.86; g *= 0.86; b *= 0.9; }
+          if (!liquid) {
+            // cavidade cavada: terra escura, com sombra debaixo do que é sólido
+            if (tD) { const ti = ((y & 255) << 8 | (x & 255)) << 2; r = tD[ti] * 0.2 + 12; g = tD[ti + 1] * 0.2 + 16; b = tD[ti + 2] * 0.25 + 40; }
+            else { r = 40 + (n & 3); g = 46 + (n & 3); b = 78 + (n & 7); }
+            const sc = y >= 6 ? cls[o - B6] : 0;
+            if (sc === 1 || sc === 2 || sc === 5 || sc === 7) { r *= 0.68; g *= 0.68; b *= 0.72; }
+          }
         } else {
           const e1 = (x > 0 && cls[o - 1] !== c) || (x < BW - 1 && cls[o + 1] !== c) || (y > 0 && cls[o - B1] !== c) || (y < BH - 1 && cls[o + B1] !== c);
           const e2 = e1 || (x > 1 && cls[o - 2] !== c) || (x < BW - 2 && cls[o + 2] !== c) || (y > 1 && cls[o - B2] !== c) || (y < BH - 2 && cls[o + B2] !== c);
@@ -737,7 +790,7 @@ const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INL
     cur = i; const L = HB.LEVELS[i];
     level = HB.gen(L[0], i); need = L[1];
     sim = new HB.Sim(level, 1 + i);
-    state = 'play'; stateT = 0; hintT = 0; pops = []; accT = 0;
+    state = 'play'; stateT = 0; hintT = 0; pops = []; parts = []; accT = 0;
     screen = 'game'; $('menu').hidden = true; $('game').hidden = false; $('over').hidden = true;
     $('lvl').textContent = 'Fase ' + (i + 1);
     const tip = tipFor(level), el = $('tip');
@@ -782,6 +835,19 @@ const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INL
     const gotBefore = sim.got, lostBefore = sim.boats.filter(b => b.state === 2).length, tubBefore = sim.tub;
     while (accT >= 1 && n < 6) { update(); accT -= 1; n++; }
     if (accT > 6) accT = 0;
+    // respingos onde o líquido bate no chão
+    const hits = sim.fx;
+    for (let k = 0; k < hits.length; k += 3) {
+      if (parts.length > 160 || Math.random() > 0.45) continue;
+      const nn = 1 + (Math.random() * 2 | 0);
+      for (let j = 0; j < nn; j++) parts.push({ x: hits[k] + 0.5, y: hits[k + 1] + 0.2, vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 9, life: 0.35 + Math.random() * 0.25, c: hits[k + 2], s: 0.22 + Math.random() * 0.2 });
+    }
+    hits.length = 0;
+    for (let k = parts.length - 1; k >= 0; k--) {
+      const q = parts[k]; q.life -= dt; q.vy += 70 * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      const cx = q.x | 0, cy = q.y | 0, mm = (cx > 0 && cx < HB.W && cy > 0 && cy < HB.CEIL) ? sim.mat[cy * HB.W + cx] : 2;
+      if (q.life <= 0 || (mm !== 0 && q.vy > 0)) parts.splice(k, 1);
+    }
     if (sim.got !== gotBefore) { tone(880, 0.12, 'triangle', 0.09); tone(1320, 0.18, 'triangle', 0.08, 0.08); }
     if (sim.boats.filter(b => b.state === 2).length !== lostBefore) tone(120, 0.3, 'square', 0.05);
     if (sim.tub !== tubBefore && sim.tick % 8 < 2) tone(700 + Math.random() * 500, 0.05, 'sine', 0.025);
@@ -789,7 +855,7 @@ const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INL
     if (state !== 'play') { stateT += dt; if (stateT > 1.3 && $('over').hidden) showOver(); }
     if (hintT > 0) hintT -= dt;
 
-    paint();
+    paint(gt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(buf, 0, 0, BW, BH, 0, 0, cv.width, BH / S * cs);
@@ -802,6 +868,18 @@ const HB = { W, H, ROOM, CEIL, EMPTY, DIRT, ROCK, WATER, MUD, SPONGE, DRAIN, INL
     ctx.lineWidth = 0.4; ctx.strokeStyle = '#27304a'; ctx.fillStyle = '#b9c2d6'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(fx - 3.4, fyy - 0.2); ctx.lineTo(fx - 2, fyy - 0.2); ctx.lineTo(fx - 1.1, fyy + 1.3); ctx.lineTo(fx - 1.1, fyy + 2); ctx.lineTo(fx - 3.4, fyy + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(fx + 3.4, fyy - 0.2); ctx.lineTo(fx + 2, fyy - 0.2); ctx.lineTo(fx + 1.1, fyy + 1.3); ctx.lineTo(fx + 1.1, fyy + 2); ctx.lineTo(fx + 3.4, fyy + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // respingos
+    for (const q of parts) {
+      const al = Math.min(1, q.life * 5);
+      ctx.globalAlpha = al;
+      ctx.fillStyle = q.c === 3 ? '#16335f' : q.c === 4 ? '#361e0e' : '#266c08';
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.s + 0.12, 0, 7); ctx.fill();
+      ctx.fillStyle = q.c === 3 ? '#8fdcff' : q.c === 4 ? '#a06a3c' : '#c4f060';
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.s, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.beginPath(); ctx.arc(q.x - q.s * 0.3, q.y - q.s * 0.3, q.s * 0.35, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     // barquinhos
     for (const b of sim.boats) {
       const age = (sim.tick - b.t) / 60;
