@@ -37,6 +37,14 @@ azul, verde, branca), saia ou short, e a cor dela ou dele (marinho, branco,
 azul, vermelho), com o boneco desenhado ao vivo pelo próprio jogo. A parceira é uma mulher de pele escura; a dupla
 adversária, um homem de pele clara e uma mulher de pele escura.
 
+## Visual
+
+A partir da v57 o jogo usa arte gerada no vidIQ embutida na página: uma
+arquibancada fotográfica atrás da quadra (desenhada em perspectiva como um
+painel), a arte de capa atrás dos menus e o logo. Por cima da quadra entram
+grão acrílico, sombras de sol dos jogadores e da bola, luz lateral, névoa de
+profundidade e vinheta. Tudo isso pode ser desligado em `PB.Renderer.FLAGS`.
+
 ## Controles
 
 - **Zona de golpe:** um retângulo translúcido à esquerda da tela, marcado

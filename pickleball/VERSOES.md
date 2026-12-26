@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v56)
+## App para iPhone (o jogo continua na v57)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,54 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v57
+
+Remasterização visual, com arte gerada no vidIQ.
+
+- **Arquibancada fotográfica.** A arquibancada procedural (fileiras de
+  bonequinhos) sai. No lugar, uma fotografia gerada no vidIQ (GPT Image 2.6,
+  12 créditos): estádio lotado de duas camadas, cobertura branca, céu azul e
+  sol vindo da esquerda, a mesma luz que os bonecos já usavam. Ela é
+  desenhada como um painel vertical atrás do painel de patrocínio, em faixas
+  projetadas uma a uma, então a inclinação da câmera deforma a foto como
+  deformaria uma parede de verdade, e é dimensionada para cobrir a tela da
+  base ao topo em pé e deitado. Numa comemoração ela balança alguns
+  centímetros. Embutida na página como WebP (`img/stadium.webp`, 237 KB).
+- **Logo novo** (`img/logo.webp`, vidIQ, 12 créditos): "PICKLEBALL" em 3D
+  amarelo-limão com bisel azul-marinho, "FOREVER" em branco espaçado, bola
+  furada e raquete de carbono, fundo transparente de verdade.
+- **Arte de capa** (`img/keyart.webp`, vidIQ, 12 créditos): quadra azul com
+  cozinhas vermelhas num estádio em hora dourada, bola e raquete em primeiro
+  plano. É o fundo de todos os menus; na tela de título fica quase inteira,
+  com o logo sobre o céu e os botões sobre a quadra escurecida; na tela de
+  entrada fica bem escura atrás da marca da 3EMP.
+- **Quadra:** grão acrílico (uma folha de ruído fino com manchas de desgaste
+  junto da cozinha e das linhas de fundo, desenhada em perspectiva por cima
+  da tinta), sombra da rede no chão, painel de patrocínio azul com trilho
+  iluminado e sombra própria, lavagem de luz do sol (mais clara do lado do
+  sol, mais escura no canto oposto), névoa de profundidade onde a quadra
+  encontra a arquibancada, e vinheta nos cantos.
+- **Sombras de sol** nos jogadores e na bola: a altura de cada um deitada no
+  chão para longe do sol, em perspectiva, mais a mancha de contato sob os
+  pés; a sombra da bola se afasta dela conforme sobe.
+- **Rede:** postes redondos com tampa, fita sombreada com fio de luz na
+  borda, cinta central puxando a fita.
+- **Bonecos:** meias brancas e mangas sobre os ombros.
+- **Menus:** cartões de vidro fosco sobre a arte, botões em gradiente limão
+  com tipografia condensada em caixa alta, opções em vidro, placar com filete
+  limão e fundo de vidro.
+- **Desempenho:** a foto da arquibancada, a luz e a vinheta são pintadas uma
+  vez em camadas do tamanho da tela e carimbadas a cada quadro; o quadro
+  volta a custar o mesmo que antes (24 ms em pé no Chromium por software,
+  contra 23 na v56; sem as camadas ficava em 45). `PB.Renderer.FLAGS` desliga
+  cada efeito, para medir ou para um aparelho fraco.
+- `build-single.js` passa a embutir também as imagens citadas no CSS
+  (`url(img/...)`), via uma variável `--keyart` definida uma vez.
+- App do iPhone: a mesma página, `bundleVersion` 57.
+
+Créditos do vidIQ gastos nesta versão: 36 (três imagens de 12), um na conta
+principal e dois na segunda conta.
 
 ## v56
 

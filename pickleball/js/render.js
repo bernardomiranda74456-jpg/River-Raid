@@ -12,7 +12,7 @@ PB.Renderer = (function () {
 
   const COL = {
     skyTop: '#101d33', skyMid: '#24466d', skyGlow: '#e08a58',
-    surround: '#1d5b86', court: '#2f86c4', kitchen: '#b8442c', kitchen2: '#a13a25',
+    surround: '#1f5f8a', court: '#2b7fbd', kitchen: '#b4432b', kitchen2: '#a13a25',
     line: '#f0f6fa', net: '#0d1420', tape: '#f4f8fb',
     ball: '#d9ff3d', shadow: 'rgba(0,0,0,0.30)',
     team: [
@@ -24,14 +24,17 @@ PB.Renderer = (function () {
     hair: ['#1d150f', '#3b2416', '#7a4a22', '#c9a24a', '#2b2b31', '#8d8d96'],
     shoe: '#f2f5f8',
     paddleFace: ['#2b4a6b', '#6b2b3a', '#1f5a4a', '#4a3a6b'],
-    crowd: ['#c8d4e0', '#e0d3b8', '#b8c9e0', '#d9b6b6', '#b6d9c4', '#cbc0dd', '#e8d9a8'],
-    crowdSkin: ['#e2b083', '#c68a5c', '#8d5a3b'],
   };
 
-  const FENCE_Z = 30, FENCE_H = 8, FENCE_X = 26;
+  const FENCE_Z = 30;
   const BACK_ROOM = 4.5;   // how far behind the baseline a player may run
-  const CROWD_ROWS = 16;      // generated; how many are used depends on the camera
-  const ROW_STEP = 1.85;      // real stadium rows, so spectators stay person sized
+  // The stand is a photograph on a wall behind the hoarding: a packed two-tier
+  // grandstand under a white roof, sun from the upper left like the figures'
+  // key light. It stands this far behind the net and rises from the ground.
+  const STAND_Z = FENCE_Z + 8;
+  // The sun. Shadows fall away from it: to the right on screen and toward the
+  // camera, by this much ground per foot of height of whatever casts them.
+  const SUN_DX = 0.42, SUN_DZ = 0.50;
   // One colour per shot family, the same four the tutorial teaches. The flight
   // wears the colour so a drive, a volley, a lob and a dink are told apart in
   // the air rather than after they land. A serve belongs to no family.
@@ -172,6 +175,7 @@ PB.Renderer = (function () {
   const PROFILE_MII = {
     arm:   [[0, 0.145], [0.5, 0.15], [1, 0.13]],
     leg:   [[0, 0.195], [0.5, 0.20], [1, 0.17]],
+    sock:  [[0, 0.20], [1, 0.185]],
   };
 
   // Wii Sports proportions: about three and a half heads tall, thin limbs,
@@ -531,6 +535,10 @@ PB.Renderer = (function () {
         const dim = L === legs[0] && legs[0].depth < legs[1].depth ? -0.10 : 0;
         this.bone(ctx, P, L.hip.x, L.hip.y, L.knee.x, L.knee.y, PROFILE_MII.leg, soft(skin, dim));
         this.bone(ctx, P, L.knee.x, L.knee.y, L.foot.x, L.foot.y + 0.14, PROFILE_MII.leg, soft(skin, dim));
+        // a white sock from the shoe a third of the way up the shin
+        this.bone(ctx, P, L.foot.x, L.foot.y + 0.14,
+                  L.foot.x + (L.knee.x - L.foot.x) * 0.32, L.foot.y + 0.14 + (L.knee.y - L.foot.y - 0.14) * 0.32,
+                  PROFILE_MII.sock, soft('#f3f6f9', dim));
         // shoe: a rounded block, no laces at this scale
         ctx.beginPath();
         ctx.ellipse(X(L.foot.x + L.side * 0.06), Y(L.foot.y + 0.10),
@@ -639,6 +647,15 @@ PB.Renderer = (function () {
       ctx.fill(body);
 
       if (!fromBehind) arms();
+
+      // sleeves: a cap over each shoulder, which is what makes the shirt a
+      // shirt rather than a painted torso
+      for (const [sh, side] of [[shL, -1], [shR, 1]]) {
+        ctx.beginPath();
+        ctx.ellipse(X(sh.x + side * 0.08), Y(sh.y - 0.16), P.s * 0.26, P.s * 0.31, side * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = side < 0 ? tint(kit.shirt, 0.10) : tint(kit.shirt, -0.18);
+        ctx.fill();
+      }
 
       // head: the whole character lives here
       const cx = (shL.x + shR.x) / 2 + Math.sin(turn) * 0.10;
@@ -873,6 +890,54 @@ PB.Renderer = (function () {
     return c;
   }
 
+  // A photograph the page carries as a hidden <img>, once it has decoded.
+  function photo(id) {
+    if (typeof document === 'undefined') return null;
+    const el = document.getElementById(id);
+    return el && el.complete && el.naturalWidth ? el : null;
+  }
+
+  // The acrylic grain of a hard court: a sheet of fine, faint speckle with a
+  // few soft worn patches where players stand, drawn once and laid over the
+  // flat paint in perspective. Alpha only, so the paint underneath keeps its
+  // colour; the speckle just breaks the flatness the way a real surface does.
+  let GRAIN = null;
+  function grain() {
+    if (GRAIN || typeof document === 'undefined') return GRAIN;
+    const w = 512, h = 1024;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    const img = g.createImageData(w, h);
+    const d = img.data;
+    let seed = 7;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    for (let i = 0; i < d.length; i += 4) {
+      const v = rnd();
+      const light = v > 0.5;
+      d[i] = d[i + 1] = d[i + 2] = light ? 255 : 0;
+      d[i + 3] = Math.floor(Math.abs(v - 0.5) * 2 * 46);
+    }
+    g.putImageData(img, 0, 0);
+    // worn patches: lighter, where feet scuff the paint by the kitchen line
+    // and the baseline on both halves
+    for (const [fx, fy, rx, ry] of [[0.3, 0.34, 0.26, 0.05], [0.7, 0.34, 0.26, 0.05], [0.3, 0.66, 0.26, 0.05], [0.7, 0.66, 0.26, 0.05],
+                                    [0.5, 0.06, 0.4, 0.04], [0.5, 0.94, 0.4, 0.04]]) {
+      const rg = g.createRadialGradient(fx * w, fy * h, 0, fx * w, fy * h, rx * w);
+      rg.addColorStop(0, 'rgba(255,255,255,0.09)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save();
+      g.translate(fx * w, fy * h);
+      g.scale(1, ry / rx);
+      g.translate(-fx * w, -fy * h);
+      g.fillStyle = rg;
+      g.fillRect(0, 0, w, h);
+      g.restore();
+    }
+    GRAIN = c;
+    return c;
+  }
+
   // `edge(t)` gives the world points of the artwork's left and right edge,
   // t = 0 at the bottom of the image, 1 at the top.
   function drawPlaneImage(ctx, cam, img, edge, alpha) {
@@ -932,15 +997,8 @@ PB.Renderer = (function () {
     }), alpha);
   }
 
-  // The hoarding behind the far baseline: one dark board with the sponsors on
-  // it, standing in front of the fence exactly as it does at a real venue.
-  // The fence banner, which runs the full width behind the wall.
-  // A few marks, not a wall of them: one in the middle of the fence banner and
-  // a pair on the hoarding below it.
-  const BANNER_BOARDS = [
-    { name: '3emp', x: 0, h: 0.62 },
-  ];
-
+  // The hoarding behind the far baseline: a blue board with the sponsor marks
+  // on it, standing in front of the grandstand as it does at a real venue.
   // the near kitchen's mark: a darker red than the band it sits on
   const KITCHEN_LOGO = '#6e1f12', KITCHEN_LOGO_ALPHA = 0.82;
 
@@ -1005,6 +1063,28 @@ PB.Renderer = (function () {
 
     viewports() {
       return [{ side: 0, rect: { x: 0, y: 0, w: this.w, h: this.h }, slot: 'p1' }];
+    }
+
+    // Layers that do not change from frame to frame are painted once into an
+    // offscreen canvas the size of the viewport and stamped each frame: the
+    // grandstand photograph (per orientation, per bob of a cheer), the sun's
+    // wash on the ground and the vignette. The camera's slight follow of the
+    // player is left out of them: at that distance it is under a pixel.
+    layer(name, key, vp, paint) {
+      const L = this._layers || (this._layers = {});
+      const dpr = this.dpr || 1;
+      const w = Math.round(vp.w * dpr), h = Math.round(vp.h * dpr);
+      let l = L[name];
+      if (!l) l = L[name] = { key: null, canvas: document.createElement('canvas') };
+      if (l.key !== key || l.canvas.width !== w || l.canvas.height !== h) {
+        l.canvas.width = w; l.canvas.height = h;
+        const c = l.canvas.getContext('2d');
+        c.setTransform(dpr, 0, 0, dpr, -vp.x * dpr, -vp.y * dpr);
+        c.clearRect(vp.x, vp.y, vp.w, vp.h);
+        paint(c);
+        l.key = key;
+      }
+      return l.canvas;
     }
 
     // ── frame ──────────────────────────────────────────────────────────────
@@ -1075,13 +1155,13 @@ PB.Renderer = (function () {
       ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
 
       this.drawStands(ctx, cam);
-      // ground plane, stopping at the back fence (mirrored for the far camera)
+      // ground plane, out to the foot of the stand (mirrored for the far camera)
       const F = cam.side === 1 ? -1 : 1;
-      this.quad(ctx, cam, [[-60, -42 * F], [60, -42 * F], [60, FENCE_Z * F], [-60, FENCE_Z * F]], COL.surround);
-      this.drawFence(ctx, cam);
+      this.quad(ctx, cam, [[-200, -60 * F], [200, -60 * F], [200, STAND_Z * F], [-200, STAND_Z * F]], COL.surround);
       this.drawSponsorWall(ctx, cam);
       this.drawFloorLogos(ctx, cam, false);
       this.drawCourt(ctx, cam);
+      this.drawLight(ctx, cam);
 
       if (m.state === 'ready') {
         this.highlightBox(ctx, cam, 1 - m.servingTeam, -m.serveXSign, 0.9);
@@ -1113,212 +1193,100 @@ PB.Renderer = (function () {
       this.drawUmpire(ctx, cam, m, this.dt);
       this.drawNet(ctx, cam);
       drawGroup(order[1]);
+      this.drawVignette(ctx, cam);
     }
 
-    // How much screen room is left above the far edge of the ground, and how the
-    // fence and the stand split it. The venue composes itself from this, so it
-    // works in portrait, landscape and split screen alike.
-    venue(cam) {
+    // Sunlight on the ground: a wash that brightens toward the sun's side of
+    // the frame and falls off to the far corner, over everything below the
+    // hoarding, with a breath of haze where the court meets the stand. That
+    // haze is what makes the far end read as far.
+    drawLight(ctx, cam) {
+      if (!Renderer.FLAGS.light) return;
+      const vp = cam.vp;
       const F = cam.side === 1 ? -1 : 1;
+      const key = [vp.w, vp.h, cam.side, this.dpr].join(':');
+      const sheet = this.layer('light', key, vp, c => {
+        const near = cam.proj(0, 0, -60 * F), far = cam.proj(0, 0, STAND_Z * F);
+        c.save();
+        c.beginPath();
+        c.rect(vp.x, far.y, vp.w, Math.max(0, near.y - far.y + 40));
+        c.clip();
+        const g = c.createLinearGradient(vp.x, far.y, vp.x + vp.w, near.y);
+        g.addColorStop(0, 'rgba(255,238,205,0.13)');
+        g.addColorStop(0.5, 'rgba(255,255,255,0)');
+        g.addColorStop(1, 'rgba(0,12,32,0.16)');
+        c.fillStyle = g;
+        c.fillRect(vp.x, vp.y, vp.w, vp.h);
+        const hz = c.createLinearGradient(0, far.y - vp.h * 0.02, 0, far.y + vp.h * 0.16);
+        hz.addColorStop(0, 'rgba(214,228,242,0.22)');
+        hz.addColorStop(1, 'rgba(214,228,242,0)');
+        c.fillStyle = hz;
+        c.fillRect(vp.x, vp.y, vp.w, vp.h);
+        c.restore();
+      });
+      ctx.drawImage(sheet, vp.x, vp.y, vp.w, vp.h);
+    }
+
+    // A vignette: the corners fall off a little, which pulls the eye to the
+    // court and hides how flat a painted frame is at its edges.
+    drawVignette(ctx, cam) {
+      if (!Renderer.FLAGS.vignette) return;
       const vp = cam.vp;
-      const baseY = cam.proj(0, 0, FENCE_Z * F).y;
-      const band = Math.max(26, baseY - (vp.y + vp.h * 0.015));
-      const standZ = (FENCE_Z + 8) * F;
-      const yLow = Math.max(0.4, cam.yAtScreen(standZ, baseY - band * 0.30));
-      const yHigh = cam.yAtScreen(standZ, baseY - band * 0.99);
-      // fill the band with more rows, never with taller people
-      const rows = Math.max(3, Math.min(CROWD_ROWS, Math.floor((yHigh - yLow) / ROW_STEP)));
-      return {
-        F, baseY, band, standZ, rows, step: ROW_STEP,
-        fenceH: Math.max(3, cam.yAtScreen(FENCE_Z * F, baseY - band * 0.34)),
-        standLow: yLow,
-        standHigh: yLow + rows * ROW_STEP,
-      };
+      const key = [vp.w, vp.h, this.dpr].join(':');
+      const sheet = this.layer('vignette', key, vp, c => {
+        const r = Math.max(vp.w, vp.h);
+        const g = c.createRadialGradient(vp.x + vp.w / 2, vp.y + vp.h * 0.48, r * 0.42, vp.x + vp.w / 2, vp.y + vp.h * 0.48, r * 0.95);
+        g.addColorStop(0, 'rgba(4,9,16,0)');
+        g.addColorStop(1, 'rgba(4,9,16,0.46)');
+        c.fillStyle = g;
+        c.fillRect(vp.x, vp.y, vp.w, vp.h);
+      });
+      ctx.drawImage(sheet, vp.x, vp.y, vp.w, vp.h);
     }
 
-    drawFence(ctx, cam) {
-      const V = this.venue(cam);
-      const F = V.F, H = V.fenceH, FZ = FENCE_Z * F;
-      const mesh = (pts, fill) => {
-        ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) {
-          const p = cam.proj(pts[i][0], pts[i][1], pts[i][2]);
-          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-      };
-      for (const sx of [-FENCE_X, FENCE_X]) {
-        mesh([[sx, 0, -30 * F], [sx, H, -30 * F], [sx, H, FZ], [sx, 0, FZ]], 'rgba(16,32,42,0.55)');
-      }
-      mesh([[-FENCE_X, 0, FZ], [-FENCE_X, H, FZ], [FENCE_X, H, FZ], [FENCE_X, 0, FZ]], 'rgba(14,28,38,0.72)');
-      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let i = -FENCE_X; i <= FENCE_X; i += 3) {
-        const p1 = cam.proj(i, 0, FZ), p2 = cam.proj(i, H, FZ);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
-      }
-      for (let hgt = H / 4; hgt < H; hgt += H / 4) {
-        const p1 = cam.proj(-FENCE_X, hgt, FZ), p2 = cam.proj(FENCE_X, hgt, FZ);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
-      }
-      ctx.stroke();
-      // The banner across the fence: a deep sponsor band rather than the name
-      // of the game, which nobody needs to read mid-rally.
-      const bz = FZ - 0.05 * F;
-      // It has to clear the hoarding standing in front of it, which is nearer
-      // the camera and therefore climbs higher on screen than its own height.
-      const b0 = H * 0.52, b1 = H * 0.97;
-      mesh([[-FENCE_X, b0, bz], [-FENCE_X, b1, bz],
-            [FENCE_X, b1, bz], [FENCE_X, b0, bz]], 'rgba(18,76,104,0.92)');
-      const bh = b1 - b0;
-      for (const b of BANNER_BOARDS) {
-        wallLogo(ctx, cam, b.name, b.x * F, b0 + bh * 0.5 - bh * b.h / 2, bz - 0.01 * F, bh * b.h, 0.92);
-      }
-    }
 
+
+
+
+
+    // The grandstand: the photograph on a wall at STAND_Z, scaled to cover
+    // the frame from its foot at the ground to above the top edge, whatever
+    // the orientation. Each band of the wall is projected on its own, so the
+    // pitched camera's keystone falls out of the drawing. During a cheer the
+    // whole stand bobs a few inches, which is as much as a photo can jump.
     drawStands(ctx, cam) {
-      const V = this.venue(cam);
-      const Z = V.standZ, X = 60;
-      const lo = V.standLow, hi = V.standHigh;
-      const poly = (y0, y1, fill) => {
-        ctx.beginPath();
-        const pts = [[-X, y0], [-X, y1], [X, y1], [X, y0]];
-        for (let i = 0; i < pts.length; i++) {
-          const p = cam.proj(pts[i][0], pts[i][1], Z);
-          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-      };
-      poly(lo - 1.5, hi + 1.4, UI(0.08, 0.15, 0.21));
-      const step = V.step;
-      for (let i = 0; i < V.rows; i++) {
-        const y0 = lo + i * step;
-        poly(y0, y0 + step * 0.72, i % 2 === 0 ? UI(0.09, 0.16, 0.23) : UI(0.115, 0.19, 0.27));
-      }
-      poly(hi + 1.4, hi + 2.6, '#0e1a26');
-
-      this.drawCrowd(ctx, cam, V);
-
-      for (const px of [-23, 23]) {
-        const zz = Z - 5 * V.F;
-        const base = cam.proj(px, 0, zz), top = cam.proj(px, hi + 9, zz);
-        ctx.strokeStyle = '#1a2a3a';
-        ctx.lineWidth = Math.max(2, base.s * 0.5);
-        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-        const lamp = cam.proj(px, hi + 10.5, zz);
-        const rr = Math.max(6, lamp.s * 4.5);
-        const glow = ctx.createRadialGradient(lamp.x, lamp.y, 0, lamp.x, lamp.y, rr);
-        glow.addColorStop(0, 'rgba(255,246,214,0.55)');
-        glow.addColorStop(1, 'rgba(255,246,214,0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(lamp.x, lamp.y, rr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fdf3cd';
-        ctx.fillRect(lamp.x - rr * 0.28, lamp.y - rr * 0.16, rr * 0.56, rr * 0.3);
-      }
-    }
-
-    // Spectators: built once, projected every frame, and drawn batched by
-    // colour so a full stand costs a handful of fills.
-    crowdSeats() {
-      if (this._crowd) return this._crowd;
-      const seats = [];
-      const rand = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-      for (let row = 0; row < CROWD_ROWS; row++) {
-        for (let i = 0; i < 80; i++) {
-          const k = row * 149 + i;
-          if (rand(k * 3.1) < 0.10) continue;                 // empty seats
-          seats.push({
-            x: -60 + i * 1.5 + rand(k) * 0.5,
-            row,
-            shirt: Math.floor(rand(k * 1.7) * COL.crowd.length),
-            skin: Math.floor(rand(k * 2.3) * COL.crowdSkin.length),
-            ph: rand(k * 5.9) * 6.283,
-          });
-        }
-      }
-      this._crowd = seats;
-      return seats;
-    }
-
-    drawCrowd(ctx, cam, V) {
-      const seats = this.crowdSeats();
-      const step = V.step;
-      const t = performance.now() / 1000;
-      const m = this.match;
-      const active = m && m.cheerT > 0;
-      const age = active ? (m.cheerDur - m.cheerT) : 0;
-      const fade = active ? Math.min(1, m.cheerT / 0.6) * (m.cheerLevel || 1) : 0;
-
       const vp = cam.vp;
-      const bodies = [];
-      const heads = [];
-      for (let i = 0; i < COL.crowd.length; i++) bodies.push(null);
-      for (let i = 0; i < COL.crowdSkin.length; i++) heads.push(null);
-      let arms = null;
-
-      for (const s of seats) {
-        if (s.row >= V.rows) continue;
-        // the celebration travels along the stand like a wave
-        const wave = ((s.x + 54) / 108) * 0.75;
-        const local = active ? Math.max(0, Math.min(1, (age - wave) * 3.2)) * fade : 0;
-        const jump = local * Math.abs(Math.sin((age - wave) * 8 + s.ph)) * 0.62;
-        const sway = Math.sin(t * 1.2 + s.ph) * 0.05;
-        const y = V.standLow + s.row * step + step * 0.34 + (jump + sway) * step * 0.85;
-
-        const base = cam.proj(s.x, y, V.standZ);
-        if (base.x < vp.x - 30 || base.x > vp.x + vp.w + 30) continue;
-        if (base.y < vp.y - 30 || base.y > vp.y + vp.h + 30) continue;
-        const u = base.s * 1.05;                          // a person, not a row
-        const bw = u * 0.95, bh = u * 1.35;
-
-        let bp = bodies[s.shirt];
-        if (!bp) { bp = bodies[s.shirt] = new Path2D(); }
-        bp.moveTo(base.x - bw / 2, base.y);
-        bp.lineTo(base.x + bw / 2, base.y);
-        bp.lineTo(base.x + bw * 0.40, base.y - bh);
-        bp.lineTo(base.x - bw * 0.40, base.y - bh);
-        bp.closePath();
-
-        let hp = heads[s.skin];
-        if (!hp) { hp = heads[s.skin] = new Path2D(); }
-        const hr = Math.max(0.8, u * 0.34);
-        hp.moveTo(base.x + hr, base.y - bh - hr * 0.75);
-        hp.arc(base.x, base.y - bh - hr * 0.75, hr, 0, Math.PI * 2);
-
-        if (local > 0.25 && u > 3) {
-          if (!arms) arms = new Path2D();
-          const ax = u * 0.55, ay = u * 1.05;
-          arms.moveTo(base.x - bw * 0.35, base.y - bh * 0.85);
-          arms.lineTo(base.x - ax, base.y - bh - ay * local);
-          arms.moveTo(base.x + bw * 0.35, base.y - bh * 0.85);
-          arms.lineTo(base.x + ax, base.y - bh - ay * local);
-        }
+      const F = cam.side === 1 ? -1 : 1;
+      const z = STAND_Z * F;
+      const img = Renderer.FLAGS.stand ? photo('img-stadium') : null;
+      if (!img) {
+        const top = cam.proj(0, 60, z), bot = cam.proj(0, 0, z);
+        ctx.fillStyle = '#17283a';
+        ctx.fillRect(vp.x, vp.y, vp.w, Math.max(0, bot.y - vp.y));
+        return;
       }
-
-      for (let i = 0; i < bodies.length; i++) {
-        if (!bodies[i]) continue;
-        ctx.fillStyle = COL.crowd[i];
-        ctx.globalAlpha = 0.85;
-        ctx.fill(bodies[i]);
+      const m = this.match;
+      let bob = 0;
+      if (m && m.cheerT > 0) {
+        const age = m.cheerDur - m.cheerT;
+        bob = Math.min(1, m.cheerT / 0.6) * (m.cheerLevel || 1) * 0.3 * Math.abs(Math.sin(age * 9));
       }
-      for (let i = 0; i < heads.length; i++) {
-        if (!heads[i]) continue;
-        ctx.fillStyle = COL.crowdSkin[i];
-        ctx.globalAlpha = 0.9;
-        ctx.fill(heads[i]);
-      }
-      ctx.globalAlpha = 1;
-      if (arms) {
-        ctx.strokeStyle = 'rgba(240,225,200,0.85)';
-        ctx.lineWidth = Math.max(1, cam.proj(0, V.standLow, V.standZ).s * 0.16);
-        ctx.lineCap = 'round';
-        ctx.stroke(arms);
-      }
+      const yBot = Math.round(bob * 24) / 24;
+      const aspect = img.naturalHeight / img.naturalWidth;
+      // the follow of the camera is left out: the layer is keyed without it
+      const fixed = Object.create(cam);
+      fixed.x = 0;
+      const sBot = fixed.proj(0, yBot, z).s;
+      let X = (vp.w / 2 + 40) / sBot;
+      const yTop = fixed.yAtScreen(z, vp.y - 12);
+      X = Math.max(X, Math.max(0, yTop - yBot) / (2 * aspect));
+      const H = 2 * X * aspect;
+      const key = [vp.w, vp.h, cam.side, yBot, this.dpr].join(':');
+      const sheet = this.layer('stand', key, vp, c => drawPlaneImage(c, fixed, img, t => ({
+        l: [-X, yBot + H * t, z],
+        r: [X, yBot + H * t, z],
+      }), 1));
+      ctx.drawImage(sheet, vp.x, vp.y, vp.w, vp.h);
     }
 
     quad(ctx, cam, pts, fill) {
@@ -1344,10 +1312,26 @@ PB.Renderer = (function () {
 
     drawCourt(ctx, cam) {
       const W = C.HALF_W, L = C.HALF_L, K = C.KITCHEN;
+      const F = cam.side === 1 ? -1 : 1;
       this.quad(ctx, cam, [[-W, -L], [W, -L], [W, L], [-W, L]], COL.court);
       this.quad(ctx, cam, [[-W, -K], [W, -K], [W, 0], [-W, 0]], COL.kitchen);
       this.quad(ctx, cam, [[-W, 0], [W, 0], [W, K], [-W, K]], COL.kitchen);
+      // the acrylic grain, over the whole court and a step of the surround
+      const gr = Renderer.FLAGS.grain ? grain() : null;
+      if (gr) {
+        const E = 3;
+        drawPlaneImage(ctx, cam, gr, t => ({
+          l: [-W - E, 0.002, -L - E + (2 * L + 2 * E) * t],
+          r: [W + E, 0.002, -L - E + (2 * L + 2 * E) * t],
+        }), 0.75);
+      }
       this.drawFloorLogos(ctx, cam, true);
+      // the net's shadow, thrown toward the camera and to the right by the sun
+      const N = C.NET_HALF_W, NH = 2.9;
+      ctx.save();
+      ctx.globalAlpha = 0.20;
+      this.quad(ctx, cam, [[-N, 0], [N, 0], [N + SUN_DX * NH * F, -SUN_DZ * NH * F], [-N + SUN_DX * NH * F, -SUN_DZ * NH * F]], '#000');
+      ctx.restore();
       // lines
       this.line(ctx, cam, -W, -L, W, -L);
       this.line(ctx, cam, -W, L, W, L);
@@ -1407,16 +1391,39 @@ PB.Renderer = (function () {
       }
       ctx.stroke();
 
-      // tape
-      ctx.strokeStyle = COL.tape;
-      ctx.lineWidth = Math.max(2, cam.proj(0, 0, 0).s * 0.11);
-      ctx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const x = -N + (2 * N * i) / steps;
-        const p = cam.up(x, C.netHeightAt(x), 0);
-        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      // centre strap, pulling the tape down to 34 in
+      {
+        const s0 = cam.proj(0, 0, 0), s1 = cam.up(0, C.netHeightAt(0), 0);
+        ctx.strokeStyle = '#eef3f7';
+        ctx.lineWidth = Math.max(1.5, s0.s * 0.16);
+        ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.lineTo(s1.x, s1.y); ctx.stroke();
       }
-      ctx.stroke();
+      // tape: a shaded band, lit along its top edge
+      const tw = Math.max(2, cam.proj(0, 0, 0).s * 0.12);
+      for (const [col, lw, dy] of [['#b9c3cc', tw, tw * 0.35], [COL.tape, tw, 0], ['rgba(255,255,255,0.85)', tw * 0.35, -tw * 0.3]]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const x = -N + (2 * N * i) / steps;
+          const p = cam.up(x, C.netHeightAt(x), 0);
+          if (i === 0) ctx.moveTo(p.x, p.y + dy); else ctx.lineTo(p.x, p.y + dy);
+        }
+        ctx.stroke();
+      }
+      // posts: round, capped, a touch taller than the net
+      for (const px of [-N, N]) {
+        const b = cam.proj(px, 0, 0), t = cam.up(px, C.netHeightAt(px) + 0.25, 0);
+        const w = Math.max(2.5, b.s * 0.22);
+        const pg = ctx.createLinearGradient(b.x - w / 2, 0, b.x + w / 2, 0);
+        pg.addColorStop(0, '#3a4652'); pg.addColorStop(0.45, '#161e27'); pg.addColorStop(1, '#0b1016');
+        ctx.strokeStyle = pg;
+        ctx.lineWidth = w;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+        ctx.fillStyle = '#2b3642';
+        ctx.beginPath(); ctx.ellipse(t.x, t.y, w * 0.55, w * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+      }
 
       // posts
       for (const px of [-N, N]) {
@@ -1428,13 +1435,38 @@ PB.Renderer = (function () {
     }
 
     drawShadows(ctx, cam, m) {
+      const F = cam.side === 1 ? -1 : 1;
       for (const p of m.players) {
+        if (!Renderer.FLAGS.sunShadows) break;
+        // the sun shadow: the figure's height laid along the ground away from
+        // the sun, drawn as a ground ellipse in perspective, softer at its end
+        const h = 5.4 - (p.crouch || 0) * 0.8;
+        const dx = SUN_DX * h * F, dz = -SUN_DZ * h * F;
+        const len = Math.hypot(dx, dz);
+        const ux = dx / len, uz = dz / len;
+        for (const [k, a] of [[1.0, 0.16], [0.72, 0.12]]) {
+          ctx.beginPath();
+          for (let i = 0; i <= 18; i++) {
+            const t = (i / 18) * Math.PI * 2;
+            const along = (len / 2) * k * (1 + Math.cos(t)) * 0.5 * 2;    // 0..len*k
+            const across = Math.sin(t) * 0.62 * k;
+            const wx = p.x + ux * along - uz * across, wz = p.z + uz * along + ux * across;
+            const q = cam.proj(wx, 0, wz);
+            if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = `rgba(0,6,16,${a})`;
+          ctx.fill();
+        }
+      }
+      for (const p of m.players) {
+        // contact: the dark right under the feet
         const q = cam.proj(p.x, 0, p.z);
         ctx.save();
-        ctx.globalAlpha = 0.28;
+        ctx.globalAlpha = 0.30;
         ctx.fillStyle = '#000';
         ctx.beginPath();
-        ctx.ellipse(q.x, q.y, q.s * 1.0, q.s * 0.34, 0, 0, Math.PI * 2);
+        ctx.ellipse(q.x, q.y, q.s * 0.95, q.s * 0.30, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -1487,13 +1519,16 @@ PB.Renderer = (function () {
 
     drawBall(ctx, cam, m) {
       const b = m.ball;
-      // shadow under the ball
+      // the sun shadow slides away from the ball as it rises; the drop line
+      // below still points at the ground right under it
+      const F = cam.side === 1 ? -1 : 1;
       const sh = cam.proj(b.x, 0.01, b.z);
+      const ss = cam.proj(b.x + SUN_DX * b.y * F, 0.01, b.z - SUN_DZ * b.y * F);
       ctx.save();
       ctx.globalAlpha = Math.max(0.08, 0.34 - b.y * 0.03);
       ctx.fillStyle = '#000';
       ctx.beginPath();
-      ctx.ellipse(sh.x, sh.y, sh.s * 0.30, sh.s * 0.12, 0, 0, Math.PI * 2);
+      ctx.ellipse(ss.x, ss.y, ss.s * 0.30 * (1 + b.y * 0.04), ss.s * 0.12 * (1 + b.y * 0.04), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -1554,12 +1589,22 @@ PB.Renderer = (function () {
       ctx.closePath();
       const top = cam.proj(0, WALL_H, z), bot = cam.proj(0, 0, z);
       const g = ctx.createLinearGradient(0, top.y, 0, bot.y);
-      g.addColorStop(0, '#16222f');
-      g.addColorStop(1, '#0c141d');
+      g.addColorStop(0, '#2a67a6');
+      g.addColorStop(0.55, '#1c4f86');
+      g.addColorStop(1, '#123662');
       ctx.fillStyle = g;
       ctx.fill();
+      // the hoarding's own shadow on the ground in front of it
+      const sh0 = cam.proj(-X, 0, z), sh1 = cam.proj(X, 0, z);
+      const sh2 = cam.proj(X + SUN_DX * WALL_H * F, 0, z - SUN_DZ * WALL_H * F * 0.35);
+      const sh3 = cam.proj(-X + SUN_DX * WALL_H * F, 0, z - SUN_DZ * WALL_H * F * 0.35);
+      ctx.beginPath();
+      ctx.moveTo(sh0.x, sh0.y); ctx.lineTo(sh1.x, sh1.y); ctx.lineTo(sh2.x, sh2.y); ctx.lineTo(sh3.x, sh3.y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0,8,20,0.22)';
+      ctx.fill();
       // a lit rail along the top, which is what reads as a barrier
-      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
       ctx.lineWidth = Math.max(1, (bot.y - top.y) * 0.035);
       ctx.beginPath();
       const tl = cam.proj(-X, WALL_H, z), tr = cam.proj(X, WALL_H, z);
@@ -1803,8 +1848,10 @@ PB.Renderer = (function () {
       ctx.textBaseline = 'middle';
 
       // title strip
-      ctx.fillStyle = '#0c1622';
+      ctx.fillStyle = 'rgba(6,12,20,0.90)';
       ctx.fillRect(x, y, w, head);
+      ctx.fillStyle = COL.ball;
+      ctx.fillRect(x, y, w, Math.max(1, 1.5 * k));
       ctx.fillStyle = 'rgba(255,255,255,0.82)';
       ctx.font = `700 ${10.5 * k}px system-ui, sans-serif`;
       ctx.textAlign = 'left';
@@ -1825,7 +1872,7 @@ PB.Renderer = (function () {
       // one row per team
       for (let t = 0; t < 2; t++) {
         const ry = y + head + row * t;
-        ctx.fillStyle = t === 0 ? 'rgba(14,24,36,0.94)' : 'rgba(20,32,46,0.94)';
+        ctx.fillStyle = t === 0 ? 'rgba(10,18,28,0.86)' : 'rgba(14,24,36,0.86)';
         ctx.fillRect(x, ry, w, row);
         ctx.fillStyle = COL.team[t].shirt;
         ctx.fillRect(x, ry, 3.5 * k, row);
@@ -1987,6 +2034,9 @@ PB.Renderer = (function () {
     }
   }
 
+  // Every effect of the remaster can be switched off, for profiling and as a
+  // way out on a phone that cannot keep up.
+  Renderer.FLAGS = { stand: true, grain: true, light: true, vignette: true, sunShadows: true };
   Renderer.COL = COL;
   Renderer.Cam = Cam;
   Renderer.Char = Char;

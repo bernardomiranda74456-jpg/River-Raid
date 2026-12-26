@@ -8,7 +8,7 @@ const path = require('path');
 
 // Bump this and the game names its own build. It is the one place the version
 // lives: the file name and the line under the title screen both read it.
-const VERSION = 56;
+const VERSION = 57;
 
 const dir = __dirname;
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
@@ -26,7 +26,17 @@ const withImages = stamped.replace(/src="(img\/[^"]+)"/g, (_, file) => {
   return `src="data:${mime};base64,${b64}"`;
 });
 
-const inlined = withImages.replace(/<script src="js\/([^"]+)"><\/script>/g, (_, file) => {
+// The same for pictures the stylesheet names, url(img/...): the key art
+// behind the menus travels inside the page like the rest.
+const withCss = withImages.replace(/url\((img\/[^)"']+)\)/g, (_, file) => {
+  const ext = path.extname(file).slice(1).toLowerCase();
+  const mime = MIME[ext];
+  if (!mime) throw new Error(`não sei embutir ${file}`);
+  const b64 = fs.readFileSync(path.join(dir, file)).toString('base64');
+  return `url(data:${mime};base64,${b64})`;
+});
+
+const inlined = withCss.replace(/<script src="js\/([^"]+)"><\/script>/g, (_, file) => {
   const code = fs.readFileSync(path.join(dir, 'js', file), 'utf8');
   if (code.includes('</script')) throw new Error(`${file} contains a closing script tag`);
   return `<script>\n${code}\n</script>`;
