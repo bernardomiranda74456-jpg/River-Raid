@@ -40,11 +40,14 @@ clara e uma mulher de pele escura.
 ## Visual
 
 A partir da v57 o jogo usa arte gerada no vidIQ embutida na página: a arte
-de capa atrás dos menus, o logo e, desde a v58, oito torcedores em três poses
-que povoam uma arquibancada desenhada de duas camadas e comemoram os pontos
-em onda. Por cima da quadra entram
-grão acrílico, sombras de sol dos jogadores e da bola, luz lateral, névoa de
-profundidade e vinheta. Tudo isso pode ser desligado em `PB.Renderer.FLAGS`.
+de capa atrás dos menus e o logo. Desde a v62 a quadra é um cenário de torneio
+visto de trás da linha de fundo: piso azul com as cozinhas em vermelho, rede
+de postes pretos, um muro azul alto atrás da linha de fundo adversária, a
+arquibancada subindo do topo do muro sob uma cobertura branca, e uma linha de
+copas de árvores atrás dela. A torcida e a árbitra são pessoas filmadas (veja
+as seções abaixo). Por cima da quadra entram grão acrílico, sombras de sol
+dos jogadores, da árbitra e da bola, luz lateral, névoa de profundidade e
+vinheta. Tudo isso pode ser desligado em `PB.Renderer.FLAGS`.
 
 ## Controles
 
@@ -91,17 +94,19 @@ profundidade e vinheta. Tudo isso pode ser desligado em `PB.Renderer.FLAGS`.
 
 ## Câmera
 
-Em tela larga (iPad e celular deitado) a câmera copia o ângulo de transmissão:
-**3,8 m de altura, 17 m atrás da linha de fundo, 9° de inclinação**. Os números
-saíram de medir quadros de transmissão da PPA — linha de fundo próxima ocupando
-66% da largura, proporção perto/longe de 2,2 e a quadra deitada e larga. O jogo
-reproduz 66% e 2,22.
+Em tela larga (iPad e celular deitado) a câmera fica numa torre baixa atrás da
+linha de fundo: **3,8 m de altura e 10 m atrás da linha**, olhando quase na
+horizontal. A dupla do jogador aparece grande, de costas, em primeiro plano;
+a dupla adversária joga contra o muro; a arquibancada e a cobertura fecham o
+quadro, com uma faixa de céu no topo. A linha de fundo de quem joga fica a 90%
+da altura da tela, então o fundo da quadra está sempre à vista.
 
-Em tela estreita isso não funciona (a quadra viraria uma tira fina), então o
-retrato mantém uma câmera mais alta e enquadra pela largura total da linha de
-fundo — nas duplas os dois parceiros têm que caber juntos na tela. O
-enquadramento vertical conta o espaço de corrida atrás das duas linhas de fundo,
-então nenhum jogador é cortado.
+Em tela estreita esse ângulo não funciona: a quadra viraria uma tira fina no
+meio de uma tela alta e a metade adversária ficaria ilegível. O retrato usa
+uma câmera mais alta, a 12 m, o mais baixo que dá mantendo a quadra na largura
+toda da tela. O cenário é o mesmo, visto um pouco de cima: muro, arquibancada,
+cobertura e árvores. O enquadramento vertical conta o espaço de corrida atrás
+das duas linhas de fundo, então nenhum jogador é cortado.
 
 O placar é um painel de transmissão no canto superior: faixa de título, uma
 linha por dupla com nome e caixa de placar na cor do time, indicador de quem
@@ -109,21 +114,50 @@ saca e rodapé com a chamada oficial (sacador-recebedor-número).
 
 ## Torcida
 
-Cerca de 500 torcedores sentados em sete fileiras, cada um com camisa e tom de
-pele próprios, respirando de leve entre os pontos. **A cada ponto eles
-comemoram**: levantam, pulam e erguem os braços numa *ola* que atravessa a
-arquibancada, mais forte quanto mais longo foi o rally, e mais longa ainda no
-fim da partida. O som acompanha: palmas gravadas de plateia, mixadas em camadas a
-cada ponto (a massa da arquibancada, as palmas de quem está perto e, nos ralis
-longos, os gritos), mais fortes e mais longas quanto mais longo foi o rally, e
-que baixam quando o próximo saque sai. `tools/audio/crowd.py` monta as camadas.
+Cerca de 230 torcedores sentados em cinco fileiras, filmados. Oito pessoas
+foram geradas no vidIQ e animadas por vídeo em três tomadas cada: assistindo,
+aplaudindo e comemorando com os braços para cima. `tools/crowd/build.py`
+recorta cada pessoa de cada quadro, escolhe de cada tomada um trecho que roda
+em laço e monta o atlas `img/crowd.webp` (376 quadros) com a tabela
+`js/crowd.js`.
 
-O estádio se ajusta à câmera por projeção inversa: o jogo calcula quanto de tela
-sobra acima do fundo da quadra e divide essa faixa entre alambrado e
-arquibancada. Sem isso, em paisagem o alambrado encostava no topo e a torcida
-ficava inteira fora do quadro.
+- **Enquanto a bola está em jogo** cada um assiste, num ponto diferente do
+  mesmo laço lento.
+- **A cada ponto cada cadeira decide por si**: se entra, um instante antes ou
+  depois do vizinho, com palmas ou com os dois braços para cima primeiro, e
+  por quanto tempo. Num ponto comum aplaude cerca de um terço da arquibancada;
+  num rali longo, quase todos, e mais da metade levanta os braços; no ponto
+  final, todos.
+- **As mãos sobem do colo e voltam para ele em quadros filmados**, então
+  ninguém pula de uma pose para a outra. Quem ainda aplaude quando o próximo
+  saque sai, para.
+- O laço de palmas é um trecho tocado para a frente e para trás, com a virada
+  onde as mãos estão paradas: bater palma é igual nos dois sentidos.
 
-Custo: 0,62 ms por quadro para a torcida inteira, desenhada em lote por cor.
+O som acompanha: palmas gravadas de plateia, mixadas em camadas a cada ponto
+(a massa da arquibancada, as palmas de quem está perto e, nos ralis longos, os
+gritos), mais fortes e mais longas quanto mais longo foi o rally, e que baixam
+quando o próximo saque sai. `tools/audio/crowd.py` monta as camadas.
+
+## Árbitra
+
+Ao lado do poste direito da rede, filmada como os jogadores: uma árbitra gerada
+no vidIQ e animada em oito tomadas de vídeo. `tools/umpire/build.py` recorta
+os quadros e monta `img/umpire.webp` (131 quadros) e `js/umpire.js`.
+
+| O que acontece | O que ela faz |
+|---|---|
+| Bola em jogo | gira a cabeça e os ombros para a quadra em que a bola está, quadro a quadro com a profundidade |
+| Antes do saque | braço reto para cima; baixa quando o saque sai |
+| Ponto, ou bola na rede | braço estendido à altura do ombro, palma para cima |
+| Bola fora | braço para cima e para a frente, dedo apontando |
+| Segundo sacador | dois dedos ao lado da cabeça |
+| Troca de saque | mãos girando na frente do peito |
+| Sem nada | de pé, assistindo |
+
+Cada sinal tem três trechos (o braço sobe, segura, desce) e uma tomada passa
+para a outra por uma fusão curta. Se a imagem não carregar, entra o boneco
+desenhado antigo.
 
 ## Jogadores
 
@@ -230,11 +264,16 @@ pickleball/
   js/match.js       jogadores, regras, faltas e placar
   js/ai.js          CPU: posicionamento, tática e erros
   js/render.js      câmera em perspectiva atrás do jogador
+  js/crowd.js       tabela dos quadros da torcida (gerada)
+  js/umpire.js      tabela dos quadros da árbitra (gerada)
   js/input.js       arrastar para mover, flick para golpear
   js/audio.js       sons sintetizados (sem arquivos)
   js/main.js        telas e laço principal
   build-single.js   empacota tudo num arquivo só
   test/rules.test.js  testes do regulamento
+  tools/crowd/      recorte da torcida filmada (clipes e build.py)
+  tools/umpire/     recorte da árbitra filmada (clipes e build.py)
+  tools/scenery/    faixa de árvores do fundo (trees.py)
 
 ../PickleballForever.swiftpm/
   Package.swift               o app (nome, ícone, orientações, versão)

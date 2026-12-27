@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v61)
+## App para iPhone (o jogo continua na v62)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,39 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v62
+
+Câmera nova, quadra de torneio, torcida filmada e árbitra realista.
+
+- **Câmera.** Com o celular deitado, a câmera desce de 7,3 m para 3,8 m e fica
+  a 10 m da linha de fundo: a sua dupla aparece grande em primeiro plano, a
+  adversária joga contra o muro, e a linha de fundo de quem joga fica a 90% da
+  altura da tela. Em pé a câmera desce de 14,6 m para 12 m, o quanto dá sem a
+  quadra virar uma tira (`RIG` em `js/render.js`).
+- **Cenário.** O fundo deixou de ser alambrado com arquibancada distante. Agora
+  há um muro azul de 2,3 m atrás da linha de fundo, com as marcas do
+  patrocinador, a arquibancada de cinco fileiras subindo do topo dele, uma
+  cobertura branca sobre postes, corrimão, escadas e uma faixa de copas de
+  árvores atrás (imagem gerada no vidIQ, `tools/scenery/trees.py`). Piso e
+  cozinhas ganharam as cores da referência.
+- **Torcida filmada.** Oito torcedores gerados e animados por vídeo no vidIQ,
+  em três tomadas cada. `tools/crowd/build.py` recorta 376 quadros. Cada
+  cadeira reage por conta própria a cada ponto: entra em tempos diferentes,
+  aplaude ou levanta os braços, e para aos poucos. As mãos sobem e descem em
+  quadros filmados.
+- **Árbitra filmada.** Uma árbitra em oito tomadas, 131 quadros
+  (`tools/umpire/build.py`): acompanha a bola com a cabeça e os ombros, ergue
+  o braço antes do saque e faz um gesto para cada chamada (ponto, fora,
+  segundo sacador, troca de saque).
+- **Recorte.** O gerador de vídeo não mantém a cor do fundo: uma tomada abre
+  magenta e vira amarela, verde, branca ou preta. O recorte mede o fundo em
+  cada quadro, descarta os quadros em que o fundo chega perto da roupa da
+  pessoa e usa a paleta da própria pessoa para separar borrão de movimento de
+  tecido.
+- **Jogadores.** Os quadros dos quatro atletas não mudaram: no ângulo novo
+  eles aparecem com cerca de 205 px de altura num iPhone deitado, abaixo dos
+  240 px dos atlas.
 
 ## v61
 

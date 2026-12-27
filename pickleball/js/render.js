@@ -12,7 +12,7 @@ PB.Renderer = (function () {
 
   const COL = {
     skyTop: '#3f86c9', skyMid: '#8fbfe6', skyGlow: '#e08a58',
-    surround: '#1f5f8a', court: '#2b7fbd', kitchen: '#b4432b', kitchen2: '#a13a25',
+    surround: '#2a579d', court: '#2f63ad', kitchen: '#c0554e', kitchen2: '#a13a25',
     line: '#f0f6fa', net: '#0d1420', tape: '#f4f8fb',
     ball: '#d9ff3d', shadow: 'rgba(0,0,0,0.30)',
     team: [
@@ -26,18 +26,23 @@ PB.Renderer = (function () {
     paddleFace: ['#2b4a6b', '#6b2b3a', '#1f5a4a', '#4a3a6b'],
   };
 
-  const FENCE_Z = 30;
   const BACK_ROOM = 4.5;   // how far behind the baseline a player may run
-  // The stand: two tiers of seats behind the hoarding, rising from this depth
-  // at a stadium rake (each row this much higher and further back), a
-  // concourse wall between the tiers, a roof fascia over the top. Every seat
-  // holds one of the atlas spectators, drawn seated SEATED_H tall.
-  const STAND_Z = FENCE_Z + 8;
-  const RAKE_Y = 1.35, RAKE_Z = 1.9;
-  const LOW_ROWS = 5, UP_ROWS = 4;
-  const WALL_T = 2.6;             // the concourse wall between the tiers
-  const SEAT_W = 2.05;            // ft between seats along a row
-  const SEATED_H = 3.0;           // ft from the seat to the top of a seated head
+  // The far end, as at a tournament court: a tall blue wall close behind the
+  // baseline, a raked stand rising from the top of it, and a flat white
+  // canopy over the stand on thin poles. All of it is real geometry, so both
+  // cameras see the same venue. Every seat holds one of the atlas spectators,
+  // drawn seated, SEATED_H from the shoes to the top of the head; the row in
+  // front hides the legs of the row behind, as it does in a real stand.
+  const WALL_Z = C.HALF_L + 6.2, WALL_H = 7.6;
+  const STAND_HALF = 54;                       // half the stand's width, ft
+  const ROWS = 5, RAKE_Y = 2.0, RAKE_Z = 2.6;
+  const ROW0_Y = WALL_H - 0.5, ROW0_Z = WALL_Z + 2.2;
+  const SEAT_W = 2.05;                         // ft between seats along a row
+  const SEATED_H = 4.3;
+  const AISLES = [-18, 18];                    // stairs up through the rows
+  const ROOF_Y = ROW0_Y + (ROWS - 1) * RAKE_Y + 7.0;
+  const ROOF_Z0 = WALL_Z + 0.4, ROOF_Z1 = ROW0_Z + ROWS * RAKE_Z + 1.5;
+  const BAY = 18;                              // ft between the canopy's poles
   // The sun. Shadows fall away from it: to the right on screen and toward the
   // camera, by this much ground per foot of height of whatever casts them.
   const SUN_DX = 0.42, SUN_DZ = 0.50;
@@ -74,19 +79,23 @@ PB.Renderer = (function () {
     return Math.min(0.24, (10 * k + 20 * k + 30 * k * 2 + 15 * k + 6) / rect.h);
   }
 
+  const BASE_AT = 0.90, SKY_AT = 0.055;   // where a wide frame puts the near baseline and the canopy's edge
+  const RIG = {
+    wide: { y: 12.5, z: -56, aimY: 2.0, aimZ: 6 },
+    tall: { y: 40, z: -50, aimY: 2.0, aimZ: 6 },
+  };
   function Cam(vp, side, focusX) {
-    // Two rigs. A wide frame gets the television angle: low and far back, which
-    // is what makes a broadcast read — the court lies flat and wide, the near
-    // pair large, the far pair small. A narrow frame cannot afford that (the
-    // court would be a thin strip), so it keeps a higher, closer camera.
+    // Two rigs. A wide frame gets the angle of a camera on a short tower
+    // behind the baseline: twelve feet up, so the court lies flat and wide,
+    // the near pair stands large in front of it, the far pair plays against
+    // the wall, and the stand and its canopy close the picture. A narrow frame
+    // cannot afford that (the court would be a thin strip across a tall
+    // screen), so it keeps a higher camera, as low as it can go with the court
+    // still filling the width and the far half still readable.
     const wide = vp.w >= vp.h * 1.3;
-    // Between a broadcast angle and Super Tennis: higher and further back than
-    // television, so more of the court reads from above without going top-down.
-    // The narrow rig sits higher still, otherwise the court is a thin strip and
-    // the stands eat most of a portrait frame.
-    const camY = wide ? 24 : 48;
-    const camZ = wide ? -71 : -44;
-    const aimY = 2.0, aimZ = 6;
+    const rig = wide ? RIG.wide : RIG.tall;
+    const camY = rig.y, camZ = rig.z;
+    const aimY = rig.aimY, aimZ = rig.aimZ;
     const pitch = Math.atan2(camY - aimY, aimZ - camZ);
     const sin = Math.sin(pitch), cos = Math.cos(pitch);
     const czOf = z => camY * sin + (z - camZ) * cos;
@@ -114,9 +123,13 @@ PB.Renderer = (function () {
     // Room the scoreboard needs at the top of this viewport; nothing that must
     // stay legible is framed under it.
     const top = hudBand(vp) + 0.005;
+    // A wide frame also has to hold the far end whole: the canopy's front edge
+    // under a strip of sky at the top, the near baseline low in the frame.
+    const roofV = vAt(ROOF_Y + 0.6, ROOF_Z0);
     let focal = Math.min(
       (wide ? 0.96 : 0.98) * vp.w / (2 * halfNear),
-      (0.995 - top) * vp.h / (botV - topV)
+      (0.995 - top) * vp.h / (botV - topV),
+      wide ? (BASE_AT - SKY_AT) * vp.h / (vOf(-C.HALF_L) - roofV) : Infinity
     );
 
     this.side = side; this.sin = sin; this.cos = cos; this.focal = focal;
@@ -130,7 +143,7 @@ PB.Renderer = (function () {
     // edge. Sitting the baseline low keeps the raised camera from leaving a band
     // of empty floor under the near pair.
     let cy = wide
-      ? vp.y + vp.h * 0.88 - focal * vOf(-C.HALF_L)
+      ? vp.y + vp.h * BASE_AT - focal * vOf(-C.HALF_L)
       : vp.y + vp.h * 0.99 - focal * vOf(-BACK);
     cy = Math.max(cy, vp.y + vp.h * top - focal * topV);
     cy = Math.min(cy, vp.y + vp.h * 0.995 - focal * botV);
@@ -1213,7 +1226,6 @@ PB.Renderer = (function () {
     const el = document.getElementById(id);
     return el && el.complete && el.naturalWidth ? el : null;
   }
-
   // The acrylic grain of a hard court: a sheet of fine, faint speckle with a
   // few soft worn patches where players stand, drawn once and laid over the
   // flat paint in perspective. Alpha only, so the paint underneath keeps its
@@ -1319,10 +1331,9 @@ PB.Renderer = (function () {
   // the near kitchen's mark: a darker red than the band it sits on
   const KITCHEN_LOGO = '#6e1f12', KITCHEN_LOGO_ALPHA = 0.82;
 
-  const WALL_Z = FENCE_Z - 2.2, WALL_H = 5.6;
   const WALL_BOARDS = [
-    { name: '3emp', x: -11.0, h: 2.6 },
-    { name: '3emp', x: 11.0, h: 2.6 },
+    { name: '3emp', x: -13.0, h: 2.9 },
+    { name: '3emp', x: 13.0, h: 2.9 },
   ];
 
   // ── the umpire ───────────────────────────────────────────────────────────
@@ -1337,9 +1348,16 @@ PB.Renderer = (function () {
     ankle: 0.30, hip: 2.72, shoulder: 4.62, head: 5.26, headR: 0.38,
   };
 
+  // Which filmed signal answers which call, how tall she stands, and how long
+  // a signal takes: the arm up, the hold, the arm down, and the dissolve
+  // between one take and the next.
+  const UMP_SIGNAL = { point: 'point', net: 'point', out: 'out', second: 'second', sideout: 'sideout' };
+  const UMP_FT = 5.6;
+  const UMP_UP = 0.34, UMP_HOLD = 0.95, UMP_DOWN = 0.38, UMP_BLEND = 0.14;
+
   function umpState(r, m, dt) {
     let u = r.ump;
-    if (!u) u = r.ump = { turn: 0, sig: 0 };
+    if (!u || u.match !== m) u = r.ump = { turn: 0, sig: 0, match: m };
     const b = m.ball;
     // What to watch: the ball while it is alive, otherwise whoever is serving.
     let tx = b.x, tz = b.z;
@@ -1475,7 +1493,7 @@ PB.Renderer = (function () {
       this.drawStands(ctx, cam);
       // ground plane, out to the foot of the stand (mirrored for the far camera)
       const F = cam.side === 1 ? -1 : 1;
-      this.quad(ctx, cam, [[-200, -60 * F], [200, -60 * F], [200, STAND_Z * F], [-200, STAND_Z * F]], COL.surround);
+      this.quad(ctx, cam, [[-200, -60 * F], [200, -60 * F], [200, WALL_Z * F], [-200, WALL_Z * F]], COL.surround);
       this.drawSponsorWall(ctx, cam);
       this.drawFloorLogos(ctx, cam, false);
       this.drawCourt(ctx, cam);
@@ -1524,7 +1542,7 @@ PB.Renderer = (function () {
       const F = cam.side === 1 ? -1 : 1;
       const key = [vp.w, vp.h, cam.side, this.dpr].join(':');
       const sheet = this.layer('light', key, vp, c => {
-        const near = cam.proj(0, 0, -60 * F), far = cam.proj(0, 0, STAND_Z * F);
+        const near = cam.proj(0, 0, -60 * F), far = cam.proj(0, 0, WALL_Z * F);
         c.save();
         c.beginPath();
         c.rect(vp.x, far.y, vp.w, Math.max(0, near.y - far.y + 40));
@@ -1568,137 +1586,307 @@ PB.Renderer = (function () {
 
 
 
-    // Where the rows are. The lower tier's front row sits just above the
-    // hoarding on screen, whatever the orientation; the rest follows the rake.
+    // Where the rows are: fixed in the world, front row at the top of the wall.
     standGeometry(cam) {
       const F = cam.side === 1 ? -1 : 1;
-      const topWall = cam.proj(0, WALL_H, WALL_Z * F).y;
-      const yBase = Math.max(0.6, cam.yAtScreen(STAND_Z * F, topWall - 3));
       const rows = [];
-      for (let i = 0; i < LOW_ROWS; i++) rows.push({ y: yBase + i * RAKE_Y, z: (STAND_Z + i * RAKE_Z) * F, tier: 0 });
-      const wallY = yBase + LOW_ROWS * RAKE_Y, wallZ = (STAND_Z + LOW_ROWS * RAKE_Z) * F;
-      const upY = wallY + WALL_T + 0.6, upRow0 = LOW_ROWS + 1.5;
-      for (let i = 0; i < UP_ROWS; i++) rows.push({ y: upY + i * RAKE_Y, z: (STAND_Z + (upRow0 + i) * RAKE_Z) * F, tier: 1 });
-      const topY = upY + UP_ROWS * RAKE_Y, topZ = (STAND_Z + (upRow0 + UP_ROWS) * RAKE_Z) * F;
-      return { F, yBase, rows, wallY, wallZ, topY, topZ };
+      for (let i = 0; i < ROWS; i++) rows.push({ y: ROW0_Y + i * RAKE_Y, z: (ROW0_Z + i * RAKE_Z) * F });
+      return { F, rows, below: cam.y < ROOF_Y };
     }
 
-    // The grandstand: a static layer with the seats, the wall and the roof,
-    // and over it the people, repainted every other frame while they only
-    // sway and every frame while they cheer. The camera's follow of the
-    // player is left out of both: at that distance it is under a pixel.
+    // The far end in three sheets: what stands behind the people (trees, the
+    // terrace and its seats), the people, and what stands in front of them
+    // (the canopy, its poles, the rail). The first and last are painted once
+    // per orientation; the people every fourth frame while they only watch
+    // and every other frame while they applaud. The camera's follow of the player
+    // is left out of all three: at that distance it is under a pixel.
     drawStands(ctx, cam) {
       const vp = cam.vp;
       const fixed = Object.create(cam);
       fixed.x = 0;
       const G = this.standGeometry(fixed);
-      const skey = [vp.w, vp.h, cam.side, G.yBase.toFixed(2), this.dpr].join(':');
-      const structure = this.layer('stand', skey, vp, c => this.paintStand(c, fixed, G));
-      ctx.drawImage(structure, vp.x, vp.y, vp.w, vp.h);
-      if (!Renderer.FLAGS.crowd) return;
+      const skey = [vp.w, vp.h, cam.side, this.dpr].join(':');
+      // Only the rows above the top of the wall are stamped: the ground and
+      // the wall are painted over everything below it straight afterwards.
+      const cut = Math.max(1, Math.min(vp.h, Math.ceil(fixed.proj(0, WALL_H, WALL_Z * G.F).y - vp.y) + 2));
+      const stamp = (l) => {
+        const k = l.height / vp.h, sh = Math.min(l.height, Math.round(cut * k));
+        ctx.drawImage(l, 0, 0, l.width, sh, vp.x, vp.y, vp.w, sh / k);
+      };
+      // repainted once more when the treeline's picture arrives
+      stamp(this.layer('stand', skey + (photo('img-trees') ? ':t' : ''), vp, c => this.paintStand(c, fixed, G)));
       const img = photo('img-crowd');
-      if (!img || !PB.CROWD) return;
-      const m = this.match;
-      const active = m && m.cheerT > 0;
-      this._crowdTick = (this._crowdTick || 0) + 1;
-      const tick = active ? this._crowdTick : (this._crowdTick >> 1);
-      const pkey = skey + ':' + tick;
-      const people = this.layer('crowd', pkey, vp, c => this.paintCrowd(c, fixed, G, img));
-      ctx.drawImage(people, vp.x, vp.y, vp.w, vp.h);
+      if (Renderer.FLAGS.crowd && img && PB.CROWD && PB.CROWD.people) {
+        const R = this.reaction(performance.now() / 1000);
+        this._crowdTick = (this._crowdTick || 0) + 1;
+        // watching, they barely move: fifteen pictures a second; applauding, thirty
+        const tick = R ? (this._crowdTick >> 1) : (this._crowdTick >> 2);
+        stamp(this.layer('crowd', skey + ':' + tick, vp, c => this.paintCrowd(c, fixed, G, img, R)));
+      }
+      stamp(this.layer('canopy', skey, vp, c => this.paintCanopy(c, fixed, G)));
+    }
+
+    poly(c, cam, pts, fill) {
+      c.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const p = cam.proj(pts[i][0], pts[i][1], pts[i][2]);
+        if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y);
+      }
+      c.closePath();
+      c.fillStyle = fill;
+      c.fill();
     }
 
     paintStand(c, cam, G) {
-      const X = 110;
-      const poly = (pts, fill) => {
-        c.beginPath();
-        pts.forEach((q, i) => { const p = cam.proj(q[0], q[1], q[2]); if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); });
-        c.closePath();
-        c.fillStyle = fill;
-        c.fill();
-      };
-      // the sky behind the roof: a paler band of haze low down
-      const vp = cam.vp;
-      const roofTop = cam.proj(0, G.topY + 2.4, G.topZ).y;
-      const hz = c.createLinearGradient(0, vp.y, 0, roofTop + 2);
+      const X = STAND_HALF, F = G.F, vp = cam.vp;
+      const last = G.rows[ROWS - 1];
+      // a paler band of haze low in the sky
+      const hzTop = cam.proj(0, ROOF_Y + 14, last.z).y, hzBot = cam.proj(0, WALL_H, WALL_Z * F).y;
+      const hz = c.createLinearGradient(0, hzTop, 0, hzBot);
       hz.addColorStop(0, 'rgba(255,255,255,0)');
-      hz.addColorStop(1, 'rgba(226,236,246,0.55)');
+      hz.addColorStop(1, 'rgba(232,240,248,0.60)');
       c.fillStyle = hz;
-      c.fillRect(vp.x, vp.y, vp.w, Math.max(0, roofTop + 2 - vp.y));
-      // the concrete bowl behind the seats
-      poly([[-X, G.yBase - 1.2, G.rows[0].z], [X, G.yBase - 1.2, G.rows[0].z], [X, G.topY + 0.4, G.topZ], [-X, G.topY + 0.4, G.topZ]], '#243546');
-      // seat rows: blue seat backs, a tread in front of each
-      for (const r of G.rows) {
-        poly([[-X, r.y, r.z], [X, r.y, r.z], [X, r.y + 1.25, r.z + 0.3 * G.F], [-X, r.y + 1.25, r.z + 0.3 * G.F]], r.tier ? '#2b4f86' : '#2f5c9c');
-        poly([[-X, r.y - 0.12, r.z], [X, r.y - 0.12, r.z], [X, r.y + 0.08, r.z], [-X, r.y + 0.08, r.z]], 'rgba(255,255,255,0.10)');
+      c.fillRect(vp.x, vp.y, vp.w, Math.max(0, hzBot - vp.y));
+      // Trees behind the stand and past both ends of it: a strip of crowns a
+      // hundred feet back, laid side by side, every other one mirrored so the
+      // joins do not repeat. Until the picture has loaded, clumps of foliage
+      // are painted in its place.
+      const crowns = photo('img-trees');
+      if (crowns) {
+        // two rows: the farther one stands higher, paler and half a strip
+        // along, so the crowns of one fall between the crowns of the other
+        const tall = 24, tw = tall * crowns.naturalWidth / crowns.naturalHeight;
+        for (const row of [{ z: 112, y0: WALL_H + 9, shift: 0.5, alpha: 0.86 }, { z: 98, y0: WALL_H - 2, shift: 0, alpha: 1 }]) {
+          const tz = row.z * F;
+          c.globalAlpha = row.alpha;
+          for (let i = -6; i < 6; i++) {
+            const a = cam.proj((i + row.shift) * tw, row.y0 + tall, tz), b = cam.proj((i + 1 + row.shift) * tw, row.y0, tz);
+            const xl = Math.min(a.x, b.x), w = Math.abs(b.x - a.x) + 1, h = b.y - a.y;
+            if (xl > vp.x + vp.w || xl + w < vp.x) continue;
+            if (i & 1) {
+              c.save(); c.translate(xl + w, a.y); c.scale(-1, 1); c.drawImage(crowns, 0, 0, w, h); c.restore();
+            } else {
+              c.drawImage(crowns, xl, a.y, w, h);
+            }
+          }
+        }
+        c.globalAlpha = 1;
       }
-      // aisles down both tiers
-      for (const ax of [-16, 16]) {
-        poly([[ax - 0.9, G.yBase - 0.2, G.rows[0].z], [ax + 0.9, G.yBase - 0.2, G.rows[0].z], [ax + 0.9, G.topY + 0.2, G.topZ], [ax - 0.9, G.topY + 0.2, G.topZ]], '#7f8f9f');
+      let seed = 11;
+      const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const trees = [];
+      for (const side of [-1, 1]) for (let i = 0; i < 6; i++) trees.push({ x: side * (38 + i * 13 + rnd() * 6), z: 62 + rnd() * 22, h: 34 + rnd() * 14, r: 11 + rnd() * 5 });
+      for (let i = -9; i <= 9; i++) trees.push({ x: i * 15 + rnd() * 8 - 4, z: 96 + rnd() * 26, h: 50 + rnd() * 20, r: 13 + rnd() * 6 });
+      trees.sort((a, b) => b.z - a.z);
+      if (crowns) trees.length = 0;
+      for (const t of trees) {
+        const base = cam.proj(t.x, t.h - t.r, t.z * F);
+        const R = t.r * base.s;
+        if (base.x < vp.x - 2 * R || base.x > vp.x + vp.w + 2 * R) { for (let k = 0; k < 66; k++) rnd(); continue; }
+        // the trunk, down to where the wall or the stand hides it
+        c.fillStyle = '#3d3226';
+        const foot = cam.proj(t.x, 0, t.z * F);
+        c.fillRect(base.x - R * 0.07, base.y, R * 0.14, foot.y - base.y);
+        for (const [col, n, lift] of [['#234a26', 9, 0], ['#2f6a2e', 8, 0.18], ['#4b8d3c', 5, 0.42]]) {
+          c.fillStyle = col;
+          for (let k = 0; k < n; k++) {
+            const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (1 - lift * 0.8);
+            const bx = base.x + Math.cos(a) * d * R * 1.05 - lift * R * 0.35;
+            const by = base.y + Math.sin(a) * d * R * 0.8 - lift * R * 0.45;
+            c.beginPath();
+            c.ellipse(bx, by, R * (0.42 - lift * 0.22), R * (0.36 - lift * 0.2), 0, 0, 6.283);
+            c.fill();
+          }
+        }
       }
-      // the concourse wall between the tiers, with its rail and its shadow
-      poly([[-X, G.wallY, G.wallZ], [X, G.wallY, G.wallZ], [X, G.wallY + WALL_T, G.wallZ], [-X, G.wallY + WALL_T, G.wallZ]], '#6c7f92');
-      poly([[-X, G.wallY + WALL_T * 0.55, G.wallZ], [X, G.wallY + WALL_T * 0.55, G.wallZ], [X, G.wallY + WALL_T, G.wallZ], [-X, G.wallY + WALL_T, G.wallZ]], '#8597aa');
-      poly([[-X, G.wallY + WALL_T - 0.14, G.wallZ], [X, G.wallY + WALL_T - 0.14, G.wallZ], [X, G.wallY + WALL_T + 0.06, G.wallZ], [-X, G.wallY + WALL_T + 0.06, G.wallZ]], '#e8edf2');
-      poly([[-X, G.wallY - 0.9, G.wallZ], [X, G.wallY - 0.9, G.wallZ], [X, G.wallY, G.wallZ], [-X, G.wallY, G.wallZ]], 'rgba(0,10,25,0.28)');
-      // the roof: a white fascia with its shadow on the top rows
-      poly([[-X, G.topY + 0.3, G.topZ], [X, G.topY + 0.3, G.topZ], [X, G.topY + 1.3, G.topZ], [-X, G.topY + 1.3, G.topZ]], 'rgba(0,10,25,0.35)');
-      poly([[-X, G.topY + 1.3, G.topZ], [X, G.topY + 1.3, G.topZ], [X, G.topY + 2.4, G.topZ], [-X, G.topY + 2.4, G.topZ]], '#eef1f4');
-      poly([[-X, G.topY + 2.4, G.topZ], [X, G.topY + 2.4, G.topZ], [X, G.topY + 2.7, G.topZ], [-X, G.topY + 2.7, G.topZ]], '#c9d2db');
+      // the stand's back wall, from the top row up to the canopy: in shade
+      {
+        const zb = ROOF_Z1 * F;
+        const pa = cam.proj(0, ROOF_Y, zb), pb = cam.proj(0, last.y, zb);
+        const bw = c.createLinearGradient(0, pa.y, 0, pb.y);
+        bw.addColorStop(0, '#12233f');
+        bw.addColorStop(1, '#1b3560');
+        this.poly(c, cam, [[-X, last.y, zb], [X, last.y, zb], [X, ROOF_Y, zb], [-X, ROOF_Y, zb]], bw);
+      }
+      // the terrace: concrete under the seats, and the seats themselves, a
+      // row of dark blue backs with a lit top edge
+      this.poly(c, cam, [[-X, ROW0_Y - 0.4, G.rows[0].z], [X, ROW0_Y - 0.4, G.rows[0].z], [X, last.y + 2.6, last.z + 1.2 * F], [-X, last.y + 2.6, last.z + 1.2 * F]], '#5d6b7a');
+      for (let i = ROWS - 1; i >= 0; i--) {
+        const r = G.rows[i];
+        this.poly(c, cam, [[-X, r.y, r.z], [X, r.y, r.z], [X, r.y + 2.7, r.z + 0.5 * F], [-X, r.y + 2.7, r.z + 0.5 * F]], i % 2 ? '#22406f' : '#27487b');
+        this.poly(c, cam, [[-X, r.y + 2.55, r.z + 0.5 * F], [X, r.y + 2.55, r.z + 0.5 * F], [X, r.y + 2.75, r.z + 0.5 * F], [-X, r.y + 2.75, r.z + 0.5 * F]], 'rgba(170,200,240,0.35)');
+      }
+      // the stairs
+      for (const ax of AISLES) {
+        for (let i = ROWS - 1; i >= 0; i--) {
+          const r = G.rows[i];
+          this.poly(c, cam, [[ax - 1.1, r.y, r.z], [ax + 1.1, r.y, r.z], [ax + 1.1, r.y + RAKE_Y, r.z + RAKE_Z * F], [ax - 1.1, r.y + RAKE_Y, r.z + RAKE_Z * F]], i % 2 ? '#8e9aa6' : '#a3adb8');
+        }
+      }
+      // the poles at the back of the canopy
+      c.strokeStyle = '#b9c2cb';
+      c.lineWidth = Math.max(1, cam.proj(0, 0, last.z).s * 0.22);
+      c.beginPath();
+      for (let x = -X; x <= X + 0.1; x += BAY) {
+        const a = cam.proj(x, last.y, ROOF_Z1 * F), b = cam.proj(x, ROOF_Y, ROOF_Z1 * F);
+        c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+      }
+      c.stroke();
     }
 
-    // The spectators. Every seat holds one of the atlas people, flipped or
-    // not, with a clock of its own: a slow sway while the ball is in play, a
-    // few seats clapping at any moment, and after a point a wave of raised
-    // arms along the stand, each seat jumping on its own beat. Back rows are
-    // painted first so the front rows sit over them.
-    paintCrowd(c, cam, G, img) {
-      const A = PB.CROWD, frames = A.frames;
+    // In front of the people: the canopy, seen from underneath by a camera
+    // below it and from on top by one above, its front poles, and the rail
+    // along the top of the wall.
+    paintCanopy(c, cam, G) {
+      const X = STAND_HALF + 1.5, F = G.F;
+      const z0 = ROOF_Z0 * F, z1 = ROOF_Z1 * F;
+      // the canopy's shade: deep on the top rows, gone by the front one
+      {
+        const top = G.rows[ROWS - 1], low = G.rows[0];
+        const pa = cam.proj(0, top.y + SEATED_H + 1, top.z), pb = cam.proj(0, low.y + 1.5, low.z);
+        const sh = c.createLinearGradient(0, pa.y, 0, pb.y);
+        sh.addColorStop(0, 'rgba(8,18,40,0.42)');
+        sh.addColorStop(0.55, 'rgba(8,18,40,0.20)');
+        sh.addColorStop(1, 'rgba(8,18,40,0)');
+        this.poly(c, cam, [[-X, low.y + 1.5, low.z], [X, low.y + 1.5, low.z], [X, top.y + SEATED_H + 2.5, top.z + 1.2 * F], [-X, top.y + SEATED_H + 2.5, top.z + 1.2 * F]], sh);
+      }
+      const a = cam.proj(0, ROOF_Y, z0), b = cam.proj(0, ROOF_Y, z1);
+      const g = c.createLinearGradient(0, a.y, 0, b.y);
+      if (G.below) { g.addColorStop(0, '#dfe5ec'); g.addColorStop(1, '#aab6c3'); }
+      else { g.addColorStop(0, '#f1f4f7'); g.addColorStop(1, '#ffffff'); }
+      this.poly(c, cam, [[-X, ROOF_Y, z0], [X, ROOF_Y, z0], [X, ROOF_Y, z1], [-X, ROOF_Y, z1]], g);
+      // seams between the bays
+      c.strokeStyle = G.below ? 'rgba(90,105,122,0.55)' : 'rgba(150,165,180,0.6)';
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let x = -STAND_HALF; x <= STAND_HALF + 0.1; x += BAY) {
+        const p = cam.proj(x, ROOF_Y, z0), q = cam.proj(x, ROOF_Y, z1);
+        c.moveTo(p.x, p.y); c.lineTo(q.x, q.y);
+      }
+      c.stroke();
+      // the valance along the front edge, lit, with its own shadow under it
+      this.poly(c, cam, [[-X, ROOF_Y - 1.75, z0], [X, ROOF_Y - 1.75, z0], [X, ROOF_Y - 1.35, z0], [-X, ROOF_Y - 1.35, z0]], 'rgba(20,35,55,0.30)');
+      this.poly(c, cam, [[-X, ROOF_Y - 1.4, z0], [X, ROOF_Y - 1.4, z0], [X, ROOF_Y + 0.45, z0], [-X, ROOF_Y + 0.45, z0]], '#f7f9fb');
+      this.poly(c, cam, [[-X, ROOF_Y + 0.25, z0], [X, ROOF_Y + 0.25, z0], [X, ROOF_Y + 0.45, z0], [-X, ROOF_Y + 0.45, z0]], '#ffffff');
+      // the front poles, from the wall to the valance
+      const s0 = cam.proj(0, 0, z0).s;
+      for (let x = -STAND_HALF; x <= STAND_HALF + 0.1; x += BAY) {
+        const p = cam.proj(x, WALL_H, z0), q = cam.proj(x, ROOF_Y - 1.4, z0);
+        c.strokeStyle = '#7d8894'; c.lineWidth = Math.max(1.4, s0 * 0.30);
+        c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+        c.strokeStyle = '#e6ebf0'; c.lineWidth = Math.max(0.8, s0 * 0.14);
+        c.beginPath(); c.moveTo(p.x - s0 * 0.06, p.y); c.lineTo(q.x - s0 * 0.06, q.y); c.stroke();
+      }
+      // the rail on top of the wall
+      c.strokeStyle = 'rgba(225,232,240,0.9)';
+      c.lineWidth = Math.max(1, s0 * 0.10);
+      c.beginPath();
+      for (const y of [WALL_H + 1.15, WALL_H + 2.3]) {
+        const p = cam.proj(-X, y, z0), q = cam.proj(X, y, z0);
+        c.moveTo(p.x, p.y); c.lineTo(q.x, q.y);
+      }
+      for (let x = -STAND_HALF; x <= STAND_HALF + 0.1; x += BAY / 3) {
+        const p = cam.proj(x, WALL_H, z0), q = cam.proj(x, WALL_H + 2.3, z0);
+        c.moveTo(p.x, p.y); c.lineTo(q.x, q.y);
+      }
+      c.stroke();
+    }
+
+    // The stand's reaction to a point, on a clock of its own. The match only
+    // says that a point was won and how good it was; how long each spectator
+    // goes on applauding is decided seat by seat and outlasts the match's own
+    // timer, the way the sound of the applause does. `hush` is the moment the
+    // next serve was struck: whoever is still clapping then stops.
+    reaction(now) {
+      const m = this.match;
+      if (!m) return null;
+      if (this._reactFor !== m) { this._reactFor = m; this._react = null; this._cheerSeen = 0; }
+      if (m.cheerT > this._cheerSeen + 0.2) {
+        const lvl = m.cheerLevel || 1;
+        this._react = { at: now - (m.cheerDur - m.cheerT), level: Math.max(0, Math.min(1, (lvl - 0.45) / 0.55)), final: m.cheerDur > 4, hush: 0 };
+      }
+      this._cheerSeen = Math.max(0, m.cheerT);
+      const R = this._react;
+      if (!R) return null;
+      const age = now - R.at;
+      if (age < 0 || age > (R.final ? 10 : 7)) { this._react = null; return null; }
+      if (!R.hush && m.state === 'live' && age > 0.6) R.hush = age;
+      R.age = age;
+      return R;
+    }
+
+    // The spectators. Every seat holds one of the filmed people, flipped or
+    // not, on a clock of its own. While the ball is in play they watch, each
+    // somewhere else in the same slow loop. After a point each one decides for
+    // itself: whether to join in, a beat after its neighbours or before them,
+    // with applause or with both arms up first, and for how long. The hands
+    // come up out of the lap and go back down into it on filmed frames, so
+    // nobody snaps from one pose to another. Back rows are painted first.
+    paintCrowd(c, cam, G, img, R) {
+      const A = PB.CROWD, P = A.people;
       const vp = cam.vp;
       const t = performance.now() / 1000;
-      const m = this.match;
-      const active = m && m.cheerT > 0;
-      const age = active ? (m.cheerDur - m.cheerT) : 0;
-      const fade = active ? Math.min(1, m.cheerT / 0.6) * (m.cheerLevel || 1) : 0;
-      const keenness = 0.35 + 0.65 * ((m && m.cheerLevel) || 1);
       const rand = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+      // a stretch [first, cells, seconds] played forward and back, u seconds in
+      const swing = (a, u) => {
+        const w = (u / a[2]) % 2, pos = w < 1 ? w : 2 - w;
+        return a[0] + Math.round(pos * (a[1] - 1));
+      };
+      // One spell of applause or cheering from s to e seconds: the hands come
+      // up, the loop runs, the hands go down. Null outside it.
+      const spell = (who, name, a, s, e, ph) => {
+        const loop = who[name], rise = who[name === 'clap' ? 'toClap' : 'toCheer'];
+        const rd = rise ? rise[2] : 0;
+        if (a < s || a >= e + rd) return -1;
+        if (rise && a < s + rd) return rise[0] + Math.min(rise[1] - 1, Math.floor(((a - s) / rd) * rise[1]));
+        if (a < e) return swing(loop, a - s - rd + ph);
+        return rise[0] + Math.max(0, rise[1] - 1 - Math.floor(((a - e) / rd) * rise[1]));
+      };
+      const half = Math.floor(STAND_HALF / SEAT_W);
       for (let ri = G.rows.length - 1; ri >= 0; ri--) {
         const row = G.rows[ri];
         const off = (ri % 2) * SEAT_W / 2;
-        for (let i = -48; i <= 48; i++) {
+        for (let i = -half; i <= half; i++) {
           const k = ri * 211 + i + 1000;
-          if (rand(k * 3.1) < 0.08) continue;                 // an empty seat now and then
+          if (rand(k * 3.1) < 0.07) continue;                 // an empty seat now and then
           const x = i * SEAT_W + off + (rand(k) - 0.5) * 0.3;
-          if (Math.abs(Math.abs(x) - 16) < 1.1) continue;     // the aisles
+          if (Math.abs(Math.abs(x) - AISLES[1]) < 1.7 || Math.abs(x) > STAND_HALF - 0.8) continue;     // the stairs, and the ends
           const base = cam.proj(x, row.y, row.z);
           if (base.x < vp.x - 40 || base.x > vp.x + vp.w + 40) continue;
           if (base.y < vp.y - 10 || base.y > vp.y + vp.h + 140) continue;
-          const person = Math.floor(rand(k * 1.7) * A.persons);
+          const who = P[Math.floor(rand(k * 1.7) * P.length) % P.length];
           const flip = rand(k * 2.3) < 0.5;
-          const ph = rand(k * 5.9) * 6.283;
-          let pose = 'idle';
-          let dy = Math.sin(t * 0.9 + ph) * 0.03;
-          if (Math.sin(t * 0.31 + ph * 7.1) > 0.93) { pose = 'clap'; dy += Math.abs(Math.sin(t * 24 + ph)) * 0.04; }
-          if (active) {
-            const wave = ((x + 60) / 120) * 0.8;
-            const local = Math.max(0, Math.min(1, (age - wave) * 3.2)) * fade;
-            if (local > 0.25 && rand(k * 7.7) < keenness) {
-              pose = rand(k * 4.4) < 0.3 ? 'clap' : 'cheer';
-              dy += local * Math.abs(Math.sin((age - wave) * 8 + ph)) * 0.5;
+          const ph = rand(k * 5.9);
+          let cell = -1;
+          if (R && (R.final || rand(k * 7.7) < 0.28 + 0.72 * R.level)) {
+            const a = R.age;
+            const r1 = rand(k * 9.1), r2 = rand(k * 3.3);
+            // the reaction starts in the middle of the stand and spreads, raggedly
+            const s = 0.04 + r1 * 0.42 + (Math.abs(x) / STAND_HALF) * 0.22;
+            let e = s + (0.7 + 1.5 * R.level + (R.final ? 2.2 : 0)) * (0.55 + 0.9 * r2);
+            if (R.hush) e = Math.min(e, R.hush + r1 * 0.5);
+            const up = R.final ? rand(k * 4.4) < 0.85 : rand(k * 4.4) < (R.level < 0.3 ? 0.03 : 0.08 + 0.6 * R.level);
+            if (up && who.cheer) {
+              // both arms up first, then down into applause
+              const ce = Math.min(e, s + 0.7 + 0.9 * r2 + (R.final ? 1.4 : 0));
+              cell = spell(who, 'cheer', a, s, ce, ph * 3);
+              if (cell < 0) cell = spell(who, 'clap', a, ce + (who.toCheer ? who.toCheer[2] : 0), Math.max(e, ce + 0.5), ph * 3);
+            } else {
+              cell = spell(who, 'clap', a, s, e, ph * 3);
             }
           }
-          const fr = frames['p' + person + '_' + pose];
-          if (!fr) continue;
-          const kpx = (SEATED_H * base.s) / A.idleHeight;
-          const w = fr.w * kpx, h = fr.h * kpx;
-          const sy = base.y - dy * base.s;
+          if (cell < 0) cell = swing(who.idle, t * 0.8 + ph * 40);
+          const kpx = (SEATED_H * base.s) / A.seated;
+          const sx = (cell % A.cols) * A.cw, sy = Math.floor(cell / A.cols) * A.ch;
+          const w = A.cw * kpx, h = A.ch * kpx;
           if (flip) {
             c.save();
             c.translate(base.x, 0);
             c.scale(-1, 1);
-            c.drawImage(img, fr.x, fr.y, fr.w, fr.h, -w / 2, sy - h, w, h);
+            c.drawImage(img, sx, sy, A.cw, A.ch, -A.ox * kpx, base.y - A.oy * kpx, w, h);
             c.restore();
           } else {
-            c.drawImage(img, fr.x, fr.y, fr.w, fr.h, base.x - w / 2, sy - h, w, h);
+            c.drawImage(img, sx, sy, A.cw, A.ch, base.x - A.ox * kpx, base.y - A.oy * kpx, w, h);
           }
         }
       }
@@ -1851,7 +2039,7 @@ PB.Renderer = (function () {
 
     drawShadows(ctx, cam, m) {
       const F = cam.side === 1 ? -1 : 1;
-      for (const p of m.players) {
+      for (const p of m.players.concat(UMP)) {
         if (!Renderer.FLAGS.sunShadows) break;
         // the sun shadow: the figure's height laid along the ground away from
         // the sun, drawn as a ground ellipse in perspective, softer at its end
@@ -1996,7 +2184,7 @@ PB.Renderer = (function () {
     drawSponsorWall(ctx, cam) {
       const F = cam.side === 1 ? -1 : 1;
       const z = WALL_Z * F;
-      const X = 24;
+      const X = 90;
       const corners = [[-X, 0, z], [-X, WALL_H, z], [X, WALL_H, z], [X, 0, z]];
       ctx.beginPath();
       for (let i = 0; i < corners.length; i++) {
@@ -2006,9 +2194,9 @@ PB.Renderer = (function () {
       ctx.closePath();
       const top = cam.proj(0, WALL_H, z), bot = cam.proj(0, 0, z);
       const g = ctx.createLinearGradient(0, top.y, 0, bot.y);
-      g.addColorStop(0, '#2a67a6');
-      g.addColorStop(0.55, '#1c4f86');
-      g.addColorStop(1, '#123662');
+      g.addColorStop(0, '#2b62c4');
+      g.addColorStop(0.6, '#2253b0');
+      g.addColorStop(1, '#1a4496');
       ctx.fillStyle = g;
       ctx.fill();
       // the hoarding's own shadow on the ground in front of it
@@ -2050,10 +2238,82 @@ PB.Renderer = (function () {
       groundLogo(ctx, cam, '3emp', 0, -24.6 * F, 7.0, 0.85);
     }
 
-    // Beside the net post: one figure, drawn small, that makes the court feel
-    // officiated rather than empty.
+    // A call for the umpire to signal: 'point', 'out', 'net', 'second' or
+    // 'sideout', as the match announces it.
+    umpCall(call) {
+      const take = UMP_SIGNAL[call];
+      if (take && this.ump) this.ump.call = { take, at: performance.now() / 1000 };
+    }
+
+    // Beside the net post: the referee, filmed. What she does, in order of
+    // precedence: signals the call that has just been made (the arm goes up,
+    // holds, comes down); holds an arm straight up while the point is being
+    // set up and drops it as the serve is struck; turns her head and shoulders
+    // to follow the ball into the far court or the near one, frame by frame
+    // with how deep it is; and otherwise stands watching. One take gives way
+    // to the next through a short dissolve.
     drawUmpire(ctx, cam, m, dt) {
       const u = umpState(this, m, dt);
+      const U = PB.UMPIRE, img = Renderer.FLAGS.sprites && U ? photo('img-umpire') : null;
+      if (!img) return this.drawUmpireRig(ctx, cam, m, u);
+      const base = cam.proj(UMP.x, 0, UMP.z);
+      const s = base.s;
+      if (s <= 0 || base.cz <= 1) return;
+      const now = performance.now() / 1000;
+      const T = U.takes;
+      const at = (part, f) => part[0] + Math.max(0, Math.min(part[1] - 1, Math.round(f * (part[1] - 1))));
+      const swing = (part, secs, v) => { const w = (v / secs) % 2; return at(part, w < 1 ? w : 2 - w); };
+      let take = 'idle', cell = swing(T.idle.loop, 3.75, now);
+      // the call
+      const c = u.call;
+      const age = c ? now - c.at : -1;
+      const sig = T[c ? c.take : 'ready'];
+      const calling = c && age >= 0 && age < UMP_UP + UMP_HOLD + UMP_DOWN;
+      if (!calling) u.call = null;
+      // the arm before the serve only goes up once a call has finished
+      u.arm = (u.arm || 0) + ((calling ? 0 : u.sig) - (u.arm || 0)) * Math.min(1, (dt || 0.016) * 7);
+      if (calling) {
+        take = c.take;
+        cell = age < UMP_UP ? at(sig.up, age / UMP_UP)
+             : age < UMP_UP + UMP_HOLD ? (c.take === 'sideout' ? at(sig.hold, (age - UMP_UP) / UMP_HOLD) : swing(sig.hold, 0.7, age - UMP_UP))
+             : at(sig.down, (age - UMP_UP - UMP_HOLD) / UMP_DOWN);
+      } else if (u.arm > 0.04) {
+        take = 'ready';
+        cell = u.arm > 0.97 ? swing(T.ready.hold, 1.1, now) : at(T.ready.up, u.arm / 0.97);
+      } else {
+        // far is away from the camera, whichever end it is looking from
+        const turn = cam.side === 1 ? -u.turn : u.turn;
+        const far = (turn - 0.22) / 0.72, near = (-turn - 0.22) / 0.72;
+        if (far > 0.06) { take = 'lookfar'; cell = at(T.lookfar.turn, far); }
+        else if (near > 0.06) { take = 'looknear'; cell = at(T.looknear.turn, near); }
+      }
+      // her shadow: the dark under the feet, and the long one the sun throws
+      ctx.save();
+      ctx.globalAlpha = 0.30;
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(base.x, base.y, s * 0.62, s * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      const k = (UMP_FT * s) / U.body;
+      const flip = cam.side === 1;
+      const blit = (ci, alpha) => {
+        const sx = (ci % U.cols) * U.cw, sy = Math.floor(ci / U.cols) * U.ch;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(base.x, base.y);
+        if (flip) ctx.scale(-1, 1);
+        ctx.drawImage(img, sx, sy, U.cw, U.ch, -U.ox * k, -U.oy * k, U.cw * k, U.ch * k);
+        ctx.restore();
+      };
+      if (take !== u.take) { u.from = u.cell; u.since = now; u.take = take; }
+      const mix = u.from === undefined ? 1 : (now - u.since) / UMP_BLEND;
+      blit(cell, 1);
+      if (mix >= 0 && mix < 1) blit(u.from, 1 - mix);
+      u.cell = cell;
+    }
+
+    drawUmpireRig(ctx, cam, m, u) {
       const base = cam.proj(UMP.x, 0, UMP.z);
       const s = base.s;
       if (s <= 0 || base.cz <= 1) return;

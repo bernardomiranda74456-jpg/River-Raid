@@ -291,6 +291,7 @@
         // The umpire calls it, then the crowd answers — a second serve included,
         // since the rally that just ended was worth watching either way.
         const spoke = PB.Audio.call(e.call);
+        renderer.umpCall(e.call);
         if (!spoke) PB.Audio.play('point');
         PB.Audio.play('crowd', e.cheer || 0.6, e.final, spoke ? 0.38 : 0);
         buzz(28);
