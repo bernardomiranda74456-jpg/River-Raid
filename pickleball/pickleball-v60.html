@@ -147,6 +147,7 @@
   .player-opts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
   .player-opts .opt { min-width: 0; padding: 10px 6px; font-size: 13px; }
   .player-opts .opts { gap: 6px; }
+  .player-opts .label { letter-spacing: 1.2px; }    /* the label and the colour it names, on one line beside the portrait */
   .opt.swatch {
     flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
@@ -460,7 +461,7 @@
             </div>
           </div>
           <div class="group">
-            <div class="label" id="lbl-bottom">Cor do short</div>
+            <div class="label" id="lbl-bottom">Short</div>
             <div class="opts looks" data-look="bottom">
               <button class="opt swatch" data-val="marinho" data-i18n-aria="ui.bottom.marinho"><i></i></button>
               <button class="opt swatch" data-val="branco" data-i18n-aria="ui.bottom.branco"><i></i></button>
@@ -572,8 +573,8 @@ PB.I18n = (function () {
     'ui.shirt.azul': 'Azul',
     'ui.shirt.verde': 'Verde',
     'ui.shirt.branco': 'Branca',
-    'ui.bottomcolor.skirt': 'Cor da saia',
-    'ui.bottomcolor.shorts': 'Cor do short',
+    'ui.bottomcolor.skirt': 'Saia',
+    'ui.bottomcolor.shorts': 'Short',
     'ui.bottom.marinho': 'Marinho',
     'ui.bottom.branco': 'Branco',
     'ui.bottom.azul': 'Azul',
@@ -716,8 +717,8 @@ PB.I18n = (function () {
     'ui.shirt.azul': 'Blue',
     'ui.shirt.verde': 'Green',
     'ui.shirt.branco': 'White',
-    'ui.bottomcolor.skirt': 'Skirt colour',
-    'ui.bottomcolor.shorts': 'Shorts colour',
+    'ui.bottomcolor.skirt': 'Skirt',
+    'ui.bottomcolor.shorts': 'Shorts',
     'ui.bottom.marinho': 'Navy',
     'ui.bottom.branco': 'White',
     'ui.bottom.azul': 'Blue',
@@ -860,8 +861,8 @@ PB.I18n = (function () {
     'ui.shirt.azul': 'Azul',
     'ui.shirt.verde': 'Verde',
     'ui.shirt.branco': 'Blanca',
-    'ui.bottomcolor.skirt': 'Color de la falda',
-    'ui.bottomcolor.shorts': 'Color del short',
+    'ui.bottomcolor.skirt': 'Falda',
+    'ui.bottomcolor.shorts': 'Short',
     'ui.bottom.marinho': 'Marino',
     'ui.bottom.branco': 'Blanco',
     'ui.bottom.azul': 'Azul',
