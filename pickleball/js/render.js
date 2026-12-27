@@ -1199,9 +1199,8 @@ PB.Renderer = (function () {
   }
 
   // The same mark in a colour: the white artwork multiplied by the tint, so
-  // the letters take the colour and the grey shadows between them come out a
-  // shade darker and keep the letters apart. Built once the base image is
-  // in, and cached per colour.
+  // the letters take the colour and the cuts between them stay open. Built
+  // once the base image is in, and cached per colour.
   function tintedLogo(name, tint) {
     const key = name + '|' + tint;
     if (LOGO_IMG[key] !== undefined) return LOGO_IMG[key];
@@ -1332,8 +1331,8 @@ PB.Renderer = (function () {
   const KITCHEN_LOGO = '#6e1f12', KITCHEN_LOGO_ALPHA = 0.82;
 
   const WALL_BOARDS = [
-    { name: '3emp', x: -13.0, h: 2.9 },
-    { name: '3emp', x: 13.0, h: 2.9 },
+    { name: '3emp', x: -13.0, h: 2.7 },
+    { name: '3emp', x: 13.0, h: 2.7 },
   ];
 
   // ── the umpire ───────────────────────────────────────────────────────────
@@ -2230,12 +2229,12 @@ PB.Renderer = (function () {
         // a darker red than the band, not white: a white mark hid the white
         // bounce mark, so a ball landing on it could not be seen to bounce.
         // The far kitchen carries nothing.
-        groundLogo(ctx, cam, '3emp', 4.0 * F, -3.5 * F, 8.0, KITCHEN_LOGO_ALPHA, KITCHEN_LOGO);
+        groundLogo(ctx, cam, '3emp', 4.4 * F, -3.5 * F, 8.8, KITCHEN_LOGO_ALPHA, KITCHEN_LOGO);
         return;
       }
       // Out in the surround, where nothing is at stake, one mark at full
       // strength behind the near baseline, the spot the camera always shows.
-      groundLogo(ctx, cam, '3emp', 0, -24.6 * F, 7.0, 0.85);
+      groundLogo(ctx, cam, '3emp', 0, -24.6 * F, 8.0, 0.85);
     }
 
     // A call for the umpire to signal: 'point', 'out', 'net', 'second' or

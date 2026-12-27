@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v62)
+## App para iPhone (o jogo continua na v63)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,26 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v63
+
+Marca nova da 3EMP em todo o jogo.
+
+- **O desenho.** A versão plana: vermelho chapado, sem sombra nem degradê. A
+  regra da marca continua a mesma, um caractere só: o "3" espelhado é o E,
+  deitado é o M e cortado é o P. As quatro letras se encostam numa silhueta
+  única, separadas por cortes finos.
+- **Onde aparece.** Na tela de entrada, em vermelho; nas duas placas do muro
+  e atrás da linha de fundo, em branco; na cozinha de quem joga, em vermelho
+  escuro, para o quique da bola continuar visível.
+- **Dois arquivos, uma arte.** `tools/logo/build.py` lê a arte em
+  `tools/logo/src/3emp.png` e grava `img/3emp.png` (a marca em vermelho, com o
+  dobro da resolução anterior) e a silhueta branca embutida em `js/logos.js`.
+  Na silhueta da quadra os cortes entre as letras são abertos um pouco: a
+  marca no muro tem uns 40 pontos de altura e, com os cortes do tamanho
+  desenhado, as letras se fundiam numa barra.
+- **Proporção.** A marca nova é mais larga e baixa (3,18 para 1, antes 2,76),
+  então as medidas na quadra foram ajustadas para ela ocupar o mesmo espaço.
 
 ## v62
 

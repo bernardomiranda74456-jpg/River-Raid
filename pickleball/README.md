@@ -274,6 +274,7 @@ pickleball/
   tools/crowd/      recorte da torcida filmada (clipes e build.py)
   tools/umpire/     recorte da árbitra filmada (clipes e build.py)
   tools/scenery/    faixa de árvores do fundo (trees.py)
+  tools/logo/       a marca 3EMP, da arte aos dois arquivos do jogo (build.py)
 
 ../PickleballForever.swiftpm/
   Package.swift               o app (nome, ícone, orientações, versão)
