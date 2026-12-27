@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#052532">
-  <title>Magnatas do Arquipélago</title>
+  <title>Magnatas</title>
   <link rel="stylesheet" href="/css/wallet.css">
   <style>
     #app { min-height: 100dvh; justify-content: center; padding-bottom: 40px; gap: 18px; }
@@ -18,11 +18,13 @@
 <body>
   <div id="toast"></div>
   <main id="app">
-    <div class="logo"><span>🏝️</span><small>MAGNATAS DO</small><b>ARQUIPÉLAGO</b></div>
+    <div class="logo"><span>🎲</span><b>MAGNATAS</b><small>JOGO DE TABULEIRO</small></div>
     <p class="lead" style="text-align:center">Um tablet vira o tabuleiro. Cada celular vira uma carteira.</p>
     <div class="box">
       <h2>No tablet</h2>
-      <button class="btn big gold" id="create">Criar tabuleiro</button>
+      <p class="lead">Escolha o mapa para criar o tabuleiro:</p>
+      <button class="btn big gold" data-map="rio">🌅 Rio de Janeiro</button>
+      <button class="btn big" data-map="arquipelago">🏝️ Arquipélago</button>
       <a class="btn ghost" id="resume" hidden></a>
     </div>
     <div class="box">
@@ -38,13 +40,15 @@
     if (new URLSearchParams(location.search).get('erro')) toast('Sala não encontrada. Confira o código no tabuleiro.');
     const last = localStorage.getItem('arq-board');
     if (last && await exists(last)) { const a = $('#resume'); a.hidden = false; a.href = `/tabuleiro?sala=${last}`; a.textContent = `Voltar ao tabuleiro da sala ${last}`; }
-    $('#create').onclick = async () => {
-      $('#create').disabled = true;
+    const maps = [...document.querySelectorAll('[data-map]')];
+    const lock = (v) => maps.forEach((b) => { b.disabled = v; });
+    for (const btn of maps) btn.onclick = async () => {
+      lock(true);
       try {
-        const r = await fetch('/api/rooms', { method: 'POST' });
+        const r = await fetch(`/api/rooms?mapa=${btn.dataset.map}`, { method: 'POST' });
         if (!r.ok) throw 0;
         location.href = `/tabuleiro?sala=${(await r.json()).code}`;
-      } catch { toast('Não foi possível criar a sala. Tente de novo.'); $('#create').disabled = false; }
+      } catch { toast('Não foi possível criar a sala. Tente de novo.'); lock(false); }
     };
     const go = async () => {
       const c = $('#code').value.toUpperCase().replace(/[^A-Z]/g, '');

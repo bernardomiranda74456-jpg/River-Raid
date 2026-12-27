@@ -34,12 +34,12 @@ export class Room extends DurableObject {
     const url = new URL(req.url);
     if (url.pathname.endsWith('/init')) {
       if (this.s) return new Response('exists', { status: 409 });
-      this.s = newGame(url.searchParams.get('code'));
+      this.s = newGame(url.searchParams.get('code'), url.searchParams.get('mapa') || undefined);
       await this.save();
       return Response.json({ ok: true });
     }
     if (!this.s) return new Response('Sala não encontrada', { status: 404 });
-    if (url.pathname.endsWith('/info')) return Response.json({ code: this.s.code, phase: this.s.phase, players: this.s.players.length });
+    if (url.pathname.endsWith('/info')) return Response.json({ code: this.s.code, map: this.s.map, phase: this.s.phase, players: this.s.players.length });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket esperado', { status: 426 });
 
     const pair = new WebSocketPair();
@@ -115,7 +115,7 @@ export default {
         const rnd = crypto.getRandomValues(new Uint8Array(4));
         const code = [...rnd].map((b) => ALPHABET[b % ALPHABET.length]).join('');
         const stub = env.ROOM.get(env.ROOM.idFromName(code));
-        const r = await stub.fetch(`https://room/init?code=${code}`, { method: 'POST' });
+        const r = await stub.fetch(`https://room/init?code=${code}&mapa=${encodeURIComponent(url.searchParams.get('mapa') || '')}`, { method: 'POST' });
         if (r.ok) return Response.json({ code });
       }
       return new Response('Não foi possível criar a sala', { status: 503 });

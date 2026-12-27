@@ -1,15 +1,16 @@
-// Motor de regras de "Magnatas do Arquipélago".
+// Motor de regras de "Magnatas".
 // Funções puras sobre um objeto de estado serializável; o servidor é a única autoridade.
 
 import { SPACES, GROUPS, CARDS, RULES, PLAYER_STYLES, N, JAIL, idxOf, isBuyable, groupIdx, money } from '../public/shared/data.js';
 import { rentOf, ownsGroup } from '../public/shared/rent.js';
+import { T, THEMES, setTheme } from '../public/shared/themes.js';
 export { rentOf };
 
-export function newGame(code) {
+export function newGame(code, map = 'arquipelago') {
   const props = {};
   SPACES.forEach((sp, i) => { if (isBuyable(sp)) props[i] = { owner: null, level: 0, mort: false }; });
   return {
-    code, phase: 'lobby', players: [], hostId: null, props,
+    code, map: Object.hasOwn(THEMES, map) ? map : 'arquipelago', phase: 'lobby', players: [], hostId: null, props,
     turn: null, debts: [], auction: null, trades: [],
     decks: { mare: [], correio: [] },
     bank: { kiosks: RULES.kiosks, resorts: RULES.resorts },
@@ -22,6 +23,7 @@ const fail = (m) => { throw new GameError(m); };
 
 /** Aplica uma ação. Devolve { ok, error, fx } e altera `s` somente se ok. */
 export function act(s, pid, a, rng = Math.random) {
+  setTheme(s.map);
   const snapshot = JSON.stringify(s);
   const ctx = { s, fx: [], rng };
   try {
@@ -135,7 +137,7 @@ function sendToJail(ctx, p) {
   ctx.fx.push({ t: 'jail', pid: p.id, from: p.pos });
   p.pos = JAIL; p.inJail = true; p.jailTurns = 0;
   if (t.pid === p.id) { t.again = false; t.buyIdx = null; }
-  say(ctx, `${p.name} foi parar na Ilha Deserta.`, p.id);
+  say(ctx, `${p.name} foi parar ${T.inJail}.`, p.id);
 }
 
 function move(ctx, p, steps) {
@@ -144,7 +146,7 @@ function move(ctx, p, steps) {
   p.pos = (((from + steps) % N) + N) % N;
   if (steps > 0 && from + steps >= N) {
     gain(ctx, p, RULES.salary, 'salário');
-    say(ctx, `${p.name} passou pelo Cais e recebeu ${money(RULES.salary)}.`, p.id);
+    say(ctx, `${p.name} passou ${T.passStart} e recebeu ${money(RULES.salary)}.`, p.id);
   }
   land(ctx, p);
 }
@@ -178,7 +180,7 @@ function draw(ctx, p, deck) {
   }
   const c = CARDS[deck][s.decks[deck].shift()];
   ctx.fx.push({ t: 'card', deck, text: c.text, pid: p.id });
-  say(ctx, `${p.name} tirou ${deck === 'mare' ? 'Maré' : 'Correio'}: ${c.text}`, p.id);
+  say(ctx, `${p.name} tirou ${T.decks[deck][0]}: ${c.text}`, p.id);
   const others = alive(s).filter((x) => x.id !== p.id);
   if (c.money > 0) gain(ctx, p, c.money, 'carta');
   else if (c.money < 0) charge(ctx, p, -c.money, null, 'carta');
@@ -269,7 +271,7 @@ function checkSide(s, pid, side) {
   const cash = int(side.cash || 0), cards = int(side.cards || 0);
   if (!(cash >= 0) || !(cards >= 0)) fail('Proposta inválida.');
   if (p.cash < cash) fail(`${p.name} não tem ${money(cash)}.`);
-  if (p.jailCards.length < cards) fail(`${p.name} não tem tantos botes salva-vidas.`);
+  if (p.jailCards.length < cards) fail(`${p.name} não tem tantos ${T.passes}.`);
   for (const i of side.props || []) {
     const pr = s.props[i];
     if (!pr || pr.owner !== pid) fail(`${SPACES[i] ? SPACES[i].name : 'Terreno'} não pertence a ${p.name}.`);
@@ -322,7 +324,7 @@ const ACTIONS = {
     const s = ctx.s;
     needHost(ctx, pid);
     if (s.phase !== 'ended') fail('A partida ainda não terminou.');
-    const fresh = newGame(s.code);
+    const fresh = newGame(s.code, s.map);
     fresh.players = s.players.map((p) => ({ ...p, cash: 0, pos: 0, inJail: false, jailTurns: 0, jailCards: [], bankrupt: false }));
     fresh.hostId = s.hostId; fresh.nextId = s.nextId; fresh.seq = s.seq;
     Object.keys(s).forEach((k) => delete s[k]);
@@ -357,14 +359,14 @@ const ACTIONS = {
       t.again = false;
       if (dbl) {
         p.inJail = false; p.jailTurns = 0;
-        say(ctx, `${p.name} tirou dupla e escapou da Ilha Deserta!`, pid);
+        say(ctx, `${p.name} tirou dupla e escapou ${T.ofJail}!`, pid);
         move(ctx, p, sum);
       } else if (++p.jailTurns >= 3) {
         p.inJail = false; p.jailTurns = 0;
         say(ctx, `${p.name} não tirou dupla em 3 tentativas e paga o resgate.`, pid);
-        charge(ctx, p, RULES.jailFee, null, 'resgate da Ilha Deserta');
+        charge(ctx, p, RULES.jailFee, null, `resgate ${T.ofJail}`);
         move(ctx, p, sum);
-      } else say(ctx, `${p.name} tirou ${d[0]} e ${d[1]}: continua na Ilha Deserta.`, pid);
+      } else say(ctx, `${p.name} tirou ${d[0]} e ${d[1]}: continua ${T.inJail}.`, pid);
     } else if (dbl && ++t.doubles >= 3) {
       say(ctx, `${p.name} tirou três duplas seguidas!`, pid);
       sendToJail(ctx, p);
@@ -377,19 +379,19 @@ const ACTIONS = {
   },
   payJail(ctx, pid) {
     const p = needTurn(ctx, pid, 'roll');
-    if (!p.inJail) fail('Você não está na Ilha Deserta.');
+    if (!p.inJail) fail(`Você não está ${T.inJail}.`);
     if (p.cash < RULES.jailFee) fail('Dinheiro insuficiente para o resgate.');
-    charge(ctx, p, RULES.jailFee, null, 'resgate da Ilha Deserta');
+    charge(ctx, p, RULES.jailFee, null, `resgate ${T.ofJail}`);
     p.inJail = false; p.jailTurns = 0;
-    say(ctx, `${p.name} pagou o resgate e saiu da Ilha Deserta.`, pid);
+    say(ctx, `${p.name} pagou o resgate e saiu ${T.ofJail}.`, pid);
   },
   useJailCard(ctx, pid) {
     const p = needTurn(ctx, pid, 'roll');
-    if (!p.inJail) fail('Você não está na Ilha Deserta.');
-    if (!p.jailCards.length) fail('Você não tem bote salva-vidas.');
+    if (!p.inJail) fail(`Você não está ${T.inJail}.`);
+    if (!p.jailCards.length) fail(`Você não tem ${T.pass}.`);
     p.jailCards.shift();
     p.inJail = false; p.jailTurns = 0;
-    say(ctx, `${p.name} usou o bote salva-vidas.`, pid);
+    say(ctx, `${p.name} usou o ${T.pass}.`, pid);
   },
   buy(ctx, pid) {
     const s = ctx.s, p = needTurn(ctx, pid, 'buy'), idx = s.turn.buyIdx, sp = SPACES[idx];

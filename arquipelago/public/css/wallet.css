@@ -2,6 +2,7 @@
   --sea-900: #052532; --sea-800: #083748; --sea-700: #0b4a5e; --paper: #fffaf0; --ink: #14323d; --gold: #f4b83a; --mute: #8fb5bf; --pc: #1392a6;
   font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--sea-900); }
 body { min-height: 100dvh; color: #eafcff; background: radial-gradient(700px 420px at 50% -120px, color-mix(in srgb, var(--pc) 45%, #0b4a5e), transparent 70%), var(--sea-900); background-attachment: fixed; }

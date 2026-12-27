@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, rentOf } from '../src/engine.js';
+import { THEMES } from '../public/shared/themes.js';
 import { SPACES, RULES, N, JAIL, idxOf, groupIdx } from '../public/shared/data.js';
 
 // rng que entrega os dados pedidos: dice(3,4) -> próximos dois lançamentos
@@ -24,6 +25,24 @@ test('tabuleiro tem 36 casas e 21 terrenos em 7 grupos de 3', () => {
   assert.equal(N, 36);
   for (let g = 0; g < 7; g++) assert.equal(groupIdx(g).length, 3);
   assert.equal(SPACES.filter((x) => x.type === 'port').length, 4);
+});
+
+test('mapa do Rio: completo, sem repetição e com destinos de cartas válidos', () => {
+  const { names, icons, cards, groups } = THEMES.rio;
+  assert.equal(names.length, N); assert.equal(groups.length, 7);
+  SPACES.forEach((sp, i) => { if (sp.type !== 'prop') assert.ok(icons[i], names[i]); });
+  const places = names.filter((_, i) => SPACES[i].type !== 'card');
+  assert.equal(new Set(places).size, places.length);
+  for (const c of [...cards.mare, ...cards.correio]) if (c.goto) assert.ok(names.includes(c.goto), c.goto);
+});
+
+test('salas com mapas diferentes não se misturam', () => {
+  const r = newGame('R', 'rio'), q = newGame('Q');
+  for (const s of [r, q]) { act(s, null, { a: 'join', name: 'A' }); act(s, null, { a: 'join', name: 'B' }); act(s, 'p1', { a: 'start' }); }
+  for (const s of [r, q, r]) { s.turn.pid = 'p1'; s.turn.stage = 'roll'; s.turn.rolled = false; s.turn.buyIdx = null; const p = s.players.find((x) => x.id === 'p1'); p.pos = N - 3; p.inJail = false; s.debts = []; act(s, 'p1', { a: 'roll' }, () => 0.4); }
+  assert.ok(r.log.some((l) => l.t.includes('Central do Brasil'))); assert.ok(!r.log.some((l) => l.t.includes('Cais')));
+  assert.ok(q.log.some((l) => l.t.includes('Cais')));
+  assert.equal(newGame('X', '__proto__').map, 'arquipelago');
 });
 
 test('sala: nomes únicos, mínimo de 2, só o banqueiro inicia', () => {
@@ -165,7 +184,7 @@ test('partidas aleatórias inteiras nunca quebram as invariantes', () => {
   for (let seed = 1; seed <= 40; seed++) {
     let x = seed * 7919;
     const rng = () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; };
-    const s = newGame('SIM');
+    const s = newGame('SIM', seed % 2 ? 'rio' : 'arquipelago');
     const n = 2 + (seed % 5);
     for (let i = 0; i < n; i++) act(s, null, { a: 'join', name: 'J' + i }, rng);
     act(s, s.hostId, { a: 'start' }, rng);

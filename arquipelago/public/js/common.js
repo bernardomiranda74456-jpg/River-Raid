@@ -1,4 +1,5 @@
 // Código compartilhado entre o tabuleiro e a carteira.
+import { T, setTheme } from '../shared/themes.js';
 import { SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx } from '../shared/data.js';
 
 export const $ = (sel, el = document) => el.querySelector(sel);
@@ -22,9 +23,13 @@ export function connect(code, params, onMsg, onStatus = () => {}) {
   return { send: (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); return ws.readyState === 1; } };
 }
 
-export async function roomExists(code) {
+/** Confere a sala e carrega o mapa dela. */
+export async function openRoom(code) {
   if (code.length !== 4) return false;
-  try { return (await fetch(`/api/rooms/${code}/info`)).ok; } catch { return false; }
+  try { const r = await fetch(`/api/rooms/${code}/info`);
+    if (r.ok) setTheme((await r.json()).map);
+    return r.ok;
+  } catch { return false; }
 }
 
 const LEVELS = ['Terreno', '1 quiosque', '2 quiosques', '3 quiosques', '4 quiosques', 'Resort'];
@@ -40,13 +45,13 @@ export function deedHTML(idx, s) {
       + `<tr class="sub"><td>Cor completa, sem construção</td><td>${money(sp.rent * 2)}</td></tr>`
       + `<tr class="sub"><td>Cada quiosque ou resort</td><td>${money(GROUPS[sp.group].cost)}</td></tr>`;
   } else if (sp.type === 'port') {
-    rows = RULES.portRent.map((r, i) => `<tr><td>${i + 1} porto${i ? 's' : ''}</td><td>${money(r)}</td></tr>`).join('');
+    rows = RULES.portRent.map((r, i) => `<tr><td>${i + 1} ${T.port[i ? 1 : 0]}</td><td>${money(r)}</td></tr>`).join('');
   } else {
-    rows = `<tr><td>1 usina</td><td>${RULES.utilMult[0]}× os dados</td></tr><tr><td>2 usinas</td><td>${RULES.utilMult[1]}× os dados</td></tr>`;
+    rows = `<tr><td>1 ${T.util[0]}</td><td>${RULES.utilMult[0]}× os dados</td></tr><tr><td>2 ${T.util[1]}</td><td>${RULES.utilMult[1]}× os dados</td></tr>`;
   }
   return `<div class="deed">
     <div class="deed-head" style="background:${color}">
-      <small>${sp.type === 'prop' ? 'Grupo ' + GROUPS[sp.group].name : sp.type === 'port' ? 'Porto' : 'Usina'}</small>
+      <small>${sp.type === 'prop' ? 'Grupo ' + GROUPS[sp.group].name : sp.type === 'port' ? T.port[0] : T.util[0]}</small>
       <b>${sp.icon ? sp.icon + ' ' : ''}${esc(sp.name)}</b>
     </div>
     <div class="deed-body">
@@ -62,4 +67,4 @@ export const netWorth = (s, p) => p.cash + owned(s, p.id).reduce((n, i) => {
   const sp = SPACES[i], pr = s.props[i];
   return n + (pr.mort ? sp.price / 2 : sp.price) + (sp.type === 'prop' ? pr.level * GROUPS[sp.group].cost : 0);
 }, 0);
-export { SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx };
+export { T, SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx };

@@ -1,5 +1,5 @@
 // Tela do tabuleiro (tablet): só mostra o jogo; todas as ações vêm dos celulares.
-import { $, esc, styleOf, roomCode, connect, roomExists, sleep, deedHTML, owned, netWorth, SPACES, GROUPS, RULES, money } from './common.js';
+import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, owned, netWorth, T, SPACES, GROUPS, RULES, money } from './common.js';
 import { N, JAIL, isBuyable } from '../shared/data.js';
 
 const code = roomCode();
@@ -21,14 +21,22 @@ function cellOf(i) {
   return [i - 26, 10, 'right'];
 }
 
+function applyTheme() {
+  document.body.classList.add('map-' + T.id);
+  document.title = `${T.game} — Tabuleiro`;
+  $('.title').innerHTML = `<small>${T.title[0]}</small><b>${T.title[1]}</b>`;
+  for (const d of ['mare', 'correio']) $('.deck.' + d).innerHTML = `<div><span>${T.decks[d][1]}</span>${T.decks[d][0].toUpperCase()}</div>`;
+}
+
 function buildBoard() {
+  applyTheme();
   SPACES.forEach((sp, i) => {
     const [r, c, side] = cellOf(i);
     const el = document.createElement('div');
     el.className = `tile ${side} t-${sp.type} ${sp.deck || ''} ${side === 'corner' ? 'c-' + sp.type : ''}`;
     el.style.gridRow = r; el.style.gridColumn = c;
     if (sp.type === 'prop') el.style.setProperty('--g', GROUPS[sp.group].color);
-    const sub = sp.type === 'start' ? `Receba ${money(RULES.salary)}` : sp.type === 'jail' ? 'só de passagem' : sp.type === 'free' ? 'descanse' : sp.type === 'gojail' ? 'vá para a ilha' : sp.type === 'tax' ? `Pague ${money(sp.amount)}` : sp.price ? money(sp.price) : '';
+    const sub = sp.type === 'start' ? `Receba ${money(RULES.salary)}` : T.subs[sp.type] ? T.subs[sp.type] : sp.type === 'tax' ? `Pague ${money(sp.amount)}` : sp.price ? money(sp.price) : '';
     el.innerHTML = (sp.type === 'prop' ? '<div class="band"></div>' : '')
       + `<div class="body">${sp.icon ? `<div class="ic">${sp.icon}</div>` : ''}<div class="nm">${esc(sp.name)}</div>${sub ? `<div class="pr">${sub}</div>` : ''}</div><div class="own"></div>`;
     if (isBuyable(sp)) el.addEventListener('click', () => showDeed(i));
@@ -119,7 +127,7 @@ function render() {
   const rank = [...s.players].sort((a, b) => netWorth(s, b) - netWorth(s, a));
   $('#players').innerHTML = s.players.map((p) => {
     const st = styleOf(p), mine = owned(s, p.id);
-    const tag = p.bankrupt ? '<small>faliu</small>' : !online.includes(p.id) ? '<small class="off">offline</small>' : p.inJail ? '<small>🏝️ ilhado</small>' : p.id === s.hostId ? '<small>banqueiro</small>' : '';
+    const tag = p.bankrupt ? '<small>faliu</small>' : !online.includes(p.id) ? '<small class="off">offline</small>' : p.inJail ? `<small>${T.stuckIcon} ${T.stuck}</small>` : p.id === s.hostId ? '<small>banqueiro</small>' : '';
     return `<div class="pl ${s.phase === 'playing' && s.turn.pid === p.id ? 'turn' : ''} ${p.bankrupt ? 'outp' : ''}" id="pl-${p.id}" style="--pc:${st.color}">
       <div class="tk">${st.token}</div><div class="n">${esc(p.name)}${tag}</div><div class="c">${s.phase === 'lobby' ? '' : money(p.cash)}</div>
       <div class="lots">${mine.map((i) => `<i class="${s.props[i].mort ? 'm' : ''}" style="--g:${SPACES[i].type === 'prop' ? GROUPS[SPACES[i].group].color : SPACES[i].type === 'port' ? '#9fb3ba' : '#f4d35e'}"></i>`).join('')}
@@ -134,7 +142,7 @@ function render() {
   // centro
   const t = s.turn, cp = t && s.players.find((p) => p.id === t.pid);
   $('#turn').innerHTML = s.phase === 'playing' ? `<span class="turn-pill" style="--pc:${styleOf(cp).color}"><em>${styleOf(cp).token}</em>Vez de ${esc(cp.name)}</span>` : '';
-  const hint = { roll: cp && cp.inJail ? 'tente sair da Ilha Deserta' : 'lance os dados no seu celular', buy: 'comprar ou leiloar?', auction: 'leilão em andamento', debt: 'alguém precisa levantar dinheiro', end: 'encerre o turno no celular' };
+  const hint = { roll: cp && cp.inJail ? `tente sair ${T.ofJail}` : 'lance os dados no seu celular', buy: 'comprar ou leiloar?', auction: 'leilão em andamento', debt: 'alguém precisa levantar dinheiro', end: 'encerre o turno no celular' };
   $('#msg').textContent = s.phase === 'playing' ? hint[t.stage] : '';
 
   renderLobby(); renderAuction(); renderWin();
@@ -177,7 +185,7 @@ function renderWin() {
   const w = S.players.find((p) => p.id === S.winner);
   const colors = ['#f4b83a', '#ff6b5e', '#6fd3de', '#57b86f', '#a855f7', '#fff'];
   ov.innerHTML = `<div class="confetti">${Array.from({ length: 60 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${colors[i % 6]};animation-duration:${2.5 + Math.random() * 3}s;animation-delay:${-Math.random() * 5}s"></i>`).join('')}</div>
-    <div class="panel win"><div class="tk">${w ? styleOf(w).token : '🏝️'}</div><h2>${w ? esc(w.name) + ' venceu!' : 'Fim de jogo'}</h2><p>O banqueiro pode começar uma nova partida no celular.</p></div>`;
+    <div class="panel win"><div class="tk">${w ? styleOf(w).token : T.emoji}</div><h2>${w ? esc(w.name) + ' venceu!' : 'Fim de jogo'}</h2><p>O banqueiro pode começar uma nova partida no celular.</p></div>`;
 }
 let deedTimer;
 function showDeed(i) {
@@ -219,11 +227,11 @@ async function play(f, s, fast) {
   } else if (f.t === 'jail') {
     const el = document.getElementById('tk-' + f.pid);
     el.classList.add('fly'); shown[f.pid] = JAIL; placeTokens();
-    $('#msg').textContent = `${who.name} vai para a Ilha Deserta!`;
+    $('#msg').textContent = `${who.name} vai ${T.toJail}!`;
     await sleep(900 * k); el.classList.remove('fly');
   } else if (f.t === 'card') {
     const ov = $('#ov-card');
-    ov.innerHTML = `<div class="cardview ${f.deck}"><div class="k">${f.deck === 'mare' ? 'MARÉ' : 'CORREIO'}</div><div class="ico">${f.deck === 'mare' ? '🌊' : '✉️'}</div><div class="tx">${esc(f.text)}</div><div class="who">${esc(who.name)}</div></div>`;
+    ov.innerHTML = `<div class="cardview ${f.deck}"><div class="k">${T.decks[f.deck][0].toUpperCase()}</div><div class="ico">${T.decks[f.deck][1]}</div><div class="tx">${esc(f.text)}</div><div class="who">${esc(who.name)}</div></div>`;
     ov.hidden = false;
     await sleep(3400 * k); ov.hidden = true;
   } else if (f.t === 'pay') {
@@ -262,7 +270,7 @@ async function pump() {
 
 // ---------- início ----------
 async function main() {
-  if (!(await roomExists(code))) { location.replace('/'); return; }
+  if (!(await openRoom(code))) { location.replace('/'); return; }
   localStorage.setItem('arq-board', code);
   buildBoard();
   connect(code, () => ({ role: 'board' }), (m) => { if (m.t === 'state') { queue.push(m); pump(); } },

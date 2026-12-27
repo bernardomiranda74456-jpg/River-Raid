@@ -1,7 +1,9 @@
-# Magnatas do Arquipélago
+# Magnatas
 
 Jogo de tabuleiro original de compra, aluguel e troca de propriedades, para 2 a 6 jogadores.
 O tablet é o tabuleiro e cada celular é a carteira de um jogador. Nada precisa ser instalado.
+
+Há dois mapas com as mesmas regras e preços: **Rio de Janeiro** (só lugares da cidade) e **Arquipélago** (lugares fictícios).
 
 ## Publicar no Cloudflare (pelo navegador, sem computador)
 
@@ -17,7 +19,7 @@ O tablet é o tabuleiro e cada celular é a carteira de um jogador. Nada precisa
 
 ## Jogar
 
-1. No tablet, abra o endereço e toque em **Criar tabuleiro**.
+1. No tablet, abra o endereço e escolha o mapa.
 2. Cada jogador lê o QR code com o celular e escolhe nome e peão. O primeiro a entrar é o banqueiro.
 3. O banqueiro toca em **Começar a partida**.
 
@@ -26,11 +28,11 @@ Se um celular ou o tablet cair, basta reabrir a página: a partida fica guardada
 
 ## Regras
 
-- Saldo inicial D$ 2.000; passar pelo Cais rende D$ 250.
+- Saldo inicial D$ 2.000; passar pelo ponto de partida rende D$ 250.
 - Terreno sem dono: compre ou ele vai a leilão entre todos.
 - Com os três terrenos de uma cor o aluguel dobra e você pode construir por igual: até 4 quiosques, depois um resort.
 - Hipoteca rende metade do preço; o resgate custa 10% a mais.
-- Ilha Deserta: saia com dupla (até 3 tentativas), pagando D$ 60 ou usando um bote salva-vidas.
+- Ilha Deserta (no Rio, Paquetá): saia com dupla (até 3 tentativas), pagando D$ 60 ou usando um bote salva-vidas (no Rio, o bilhete da barca).
 - Dupla joga de novo; três seguidas levam à Ilha Deserta.
 - Quem não consegue pagar uma dívida vai à falência. Vence o último que restar.
 
@@ -38,5 +40,5 @@ Se um celular ou o tablet cair, basta reabrir a página: a partida fica guardada
 
 `npm install`, `npm test` (regras) e `npm run dev` (servidor local).
 
-- `src/engine.js`: regras · `src/worker.js`: servidor e salas · `public/shared/`: tabuleiro, cartas e aluguel · `public/`: telas
+- `src/engine.js`: regras · `src/worker.js`: servidor e salas · `public/shared/`: tabuleiro, mapas (`themes.js`), cartas e aluguel · `public/`: telas
 - `public/vendor/qrcode.js`: QR Code Generator, © Kazuhiko Arase, licença MIT

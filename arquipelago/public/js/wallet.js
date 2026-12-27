@@ -1,5 +1,5 @@
 // Carteira (celular de cada jogador): saldo, ações do turno, terrenos, trocas e banco.
-import { $, esc, styleOf, roomCode, connect, roomExists, sleep, deedHTML, owned, netWorth, SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx } from './common.js';
+import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, owned, netWorth, T, SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx } from './common.js';
 import { rentPreview } from './rent.js';
 
 const code = roomCode();
@@ -53,9 +53,9 @@ function header() {
 
 function walletCard() {
   const p = P(me);
-  return `<div class="wallet" id="wallet"><div class="bank"><span>BANCO DO ARQUIPÉLAGO</span><span>${S.code}</span></div>
+  return `<div class="wallet" id="wallet"><div class="bank"><span>${T.bank.toUpperCase()}</span><span>${S.code}</span></div>
     <div class="lbl" style="margin-top:26px">SALDO</div><div class="amt">${money(p.cash)}</div>
-    <div class="meta"><span>📍 ${esc(SPACES[p.pos].name)}</span><span>💼 patrimônio ${money(netWorth(S, p))}</span>${p.jailCards.length ? `<span>🛟 ${p.jailCards.length} bote${p.jailCards.length > 1 ? 's' : ''}</span>` : ''}${p.inJail ? '<span>🏝️ ilhado</span>' : ''}</div></div>`;
+    <div class="meta"><span>📍 ${esc(SPACES[p.pos].name)}</span><span>💼 patrimônio ${money(netWorth(S, p))}</span>${p.jailCards.length ? `<span>${T.passIcon} ${p.jailCards.length} ${p.jailCards.length > 1 ? T.passes : T.pass}</span>` : ''}${p.inJail ? `<span>${T.stuckIcon} ${T.stuck}</span>` : ''}</div></div>`;
 }
 
 function actionBox() {
@@ -86,9 +86,9 @@ function actionBox() {
   }
   if (t.stage === 'debt') return `<div class="act"><h3>Aguardando pagamento</h3><p>${esc(P(S.debts[0].pid).name)} precisa levantar dinheiro para continuar.</p></div>`;
   if (t.stage === 'roll') {
-    if (p.inJail) return `<div class="act mine"><h3>Você está na Ilha Deserta</h3><p>Tentativa ${p.jailTurns + 1} de 3. Tire uma dupla, pague o resgate ou use um bote.</p>
+    if (p.inJail) return `<div class="act mine"><h3>Você está ${T.inJail}</h3><p>Tentativa ${p.jailTurns + 1} de 3. Tire uma dupla, pague o resgate ou use um ${T.pass}.</p>
       <button class="btn big gold" data-a="roll">🎲 Tentar uma dupla</button>
-      <div class="row"><button class="btn sm" data-a="payJail" ${p.cash < RULES.jailFee ? 'disabled' : ''}>Pagar ${money(RULES.jailFee)}</button>${p.jailCards.length ? '<button class="btn sm" data-a="useJailCard">🛟 Usar bote</button>' : ''}</div></div>`;
+      <div class="row"><button class="btn sm" data-a="payJail" ${p.cash < RULES.jailFee ? 'disabled' : ''}>Pagar ${money(RULES.jailFee)}</button>${p.jailCards.length ? `<button class="btn sm" data-a="useJailCard">${T.passIcon} Usar ${T.pass}</button>` : ''}</div></div>`;
     return `<div class="act mine"><h3>${t.dice ? 'Dupla! Jogue de novo' : 'É a sua vez'}</h3>${dice}<button class="btn big gold" data-a="roll">🎲 Lançar dados</button></div>`;
   }
   if (t.stage === 'buy') {
@@ -122,7 +122,7 @@ function viewLots() {
   if (!mine.length) return walletCard() + `<div class="empty">Você ainda não tem terrenos.<br>Pare em um terreno sem dono para comprar.</div>`;
   return walletCard() + mine.map((i) => {
     const sp = SPACES[i], pr = S.props[i], g = sp.type === 'prop' ? GROUPS[sp.group] : null;
-    const state = pr.mort ? 'hipotecada' : pr.level === 5 ? '🏨 resort' : pr.level ? `<span class="pips">${'🛖'.repeat(pr.level)}</span>` : g ? `grupo ${g.name}` : sp.type === 'port' ? 'porto' : 'usina';
+    const state = pr.mort ? 'hipotecada' : pr.level === 5 ? '🏨 resort' : pr.level ? `<span class="pips">${'🛖'.repeat(pr.level)}</span>` : g ? `grupo ${g.name}` : sp.type === 'port' ? T.port[0] : T.util[0];
     let x = '';
     if (ui.open === i) {
       const btns = [];
@@ -138,7 +138,7 @@ function viewLots() {
   }).join('');
 }
 
-const sideText = (side) => [...side.props.map((i) => esc(SPACES[i].name)), side.cash ? money(side.cash) : '', side.cards ? `${side.cards} bote(s)` : ''].filter(Boolean).join('<br>') || 'nada';
+const sideText = (side) => [...side.props.map((i) => esc(SPACES[i].name)), side.cash ? money(side.cash) : '', side.cards ? `${side.cards} ${side.cards > 1 ? T.passes : T.pass}` : ''].filter(Boolean).join('<br>') || 'nada';
 function viewTrade() {
   const tr = ui.trade, p = P(me);
   if (p.bankrupt) return `<div class="empty">Você está fora da partida.</div>`;
@@ -156,16 +156,16 @@ function viewTrade() {
   const target = tr.to && P(tr.to);
   return offers + `<div class="box"><h2>Nova proposta</h2><select class="field" data-bind="trade.to" data-rerender="1">${playerOptions(tr.to)}</select>
     ${target ? `<h2>Você entrega</h2>${lots(me, 'give')}
-      <div class="row"><input class="field" data-bind="trade.giveCash" inputmode="numeric" placeholder="D$ que você paga" value="${esc(tr.giveCash)}">${p.jailCards.length ? `<button class="btn sm ghost" data-a="card" data-k="giveCards">🛟 ${tr.giveCards}/${p.jailCards.length}</button>` : ''}</div>
+      <div class="row"><input class="field" data-bind="trade.giveCash" inputmode="numeric" placeholder="D$ que você paga" value="${esc(tr.giveCash)}">${p.jailCards.length ? `<button class="btn sm ghost" data-a="card" data-k="giveCards">${T.passIcon} ${tr.giveCards}/${p.jailCards.length}</button>` : ''}</div>
       <h2>Você recebe de ${esc(target.name)}</h2>${lots(tr.to, 'want')}
-      <div class="row"><input class="field" data-bind="trade.wantCash" inputmode="numeric" placeholder="D$ que você recebe" value="${esc(tr.wantCash)}">${target.jailCards.length ? `<button class="btn sm ghost" data-a="card" data-k="wantCards">🛟 ${tr.wantCards}/${target.jailCards.length}</button>` : ''}</div>
-      <button class="btn gold" data-a="propose">Enviar proposta</button>` : '<p class="lead" style="font-size:14px">Troque terrenos, dinheiro e botes salva-vidas com outro jogador.</p>'}</div>`;
+      <div class="row"><input class="field" data-bind="trade.wantCash" inputmode="numeric" placeholder="D$ que você recebe" value="${esc(tr.wantCash)}">${target.jailCards.length ? `<button class="btn sm ghost" data-a="card" data-k="wantCards">${T.passIcon} ${tr.wantCards}/${target.jailCards.length}</button>` : ''}</div>
+      <button class="btn gold" data-a="propose">Enviar proposta</button>` : `<p class="lead" style="font-size:14px">Troque terrenos, dinheiro e ${T.passes} com outro jogador.</p>`}</div>`;
 }
 
 function viewBank() {
   const host = S.hostId === me;
   const rank = [...S.players].sort((a, b) => netWorth(S, b) - netWorth(S, a));
-  let out = `<div class="box"><h2>Banco do Arquipélago</h2><div class="row"><div class="person"><div class="n">Quiosques<small>no banco</small></div><div class="v">${S.bank.kiosks}</div></div><div class="person"><div class="n">Resorts<small>no banco</small></div><div class="v">${S.bank.resorts}</div></div></div></div>
+  let out = `<div class="box"><h2>${T.bank}</h2><div class="row"><div class="person"><div class="n">Quiosques<small>no banco</small></div><div class="v">${S.bank.kiosks}</div></div><div class="person"><div class="n">Resorts<small>no banco</small></div><div class="v">${S.bank.resorts}</div></div></div></div>
     <div class="box"><h2>Placar</h2><div class="people">${rank.map((p, k) => `<div class="person ${p.bankrupt ? 'outp' : ''}" style="--c:${styleOf(p).color}"><div class="tk">${styleOf(p).token}</div>
       <div class="n">${k + 1}º ${esc(p.name)}<small>${p.bankrupt ? 'faliu' : owned(S, p.id).length + ' terrenos' + (online.includes(p.id) ? '' : ' · offline')}</small></div><div class="v">${money(netWorth(S, p))}<small>saldo ${money(p.cash)}</small></div></div>`).join('')}</div></div>`;
   if (host && S.phase === 'playing') {
@@ -181,7 +181,7 @@ function viewBank() {
 
 function viewEnded() {
   const w = P(S.winner);
-  return header() + `<div class="act"><h3>${w ? (w.id === me ? '🏆 Você venceu!' : `🏆 ${esc(w.name)} venceu!`) : 'Fim de jogo'}</h3><p>Obrigado por jogar Magnatas do Arquipélago.</p>
+  return header() + `<div class="act"><h3>${w ? (w.id === me ? '🏆 Você venceu!' : `🏆 ${esc(w.name)} venceu!`) : 'Fim de jogo'}</h3><p>Obrigado por jogar ${T.game}.</p>
     ${S.hostId === me ? '<button class="btn big gold" data-a="rematch">Jogar de novo</button>' : '<p>O banqueiro pode começar uma nova partida.</p>'}</div>` + viewBank();
 }
 
@@ -206,7 +206,7 @@ function render() {
   nav.hidden = !showNav;
   if (showNav) {
     const inc = S.trades.filter((t) => t.to === me).length;
-    nav.innerHTML = '<div>' + [['home', '👛', 'Carteira'], ['lots', '🏝️', 'Terrenos'], ['trade', '🤝', 'Negociar'], ['bank', '🏦', S.hostId === me ? 'Banco' : 'Placar']]
+    nav.innerHTML = '<div>' + [['home', '👛', 'Carteira'], ['lots', '🏘️', 'Terrenos'], ['trade', '🤝', 'Negociar'], ['bank', '🏦', S.hostId === me ? 'Banco' : 'Placar']]
       .map(([k, ic, lb]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? 'on' : ''}"><span>${ic}</span>${lb}${k === 'trade' && inc ? `<em>${inc}</em>` : ''}</button>`).join('') + '</div>';
   }
   if (p && lastCash != null && lastCash !== p.cash) { const w = $('#wallet'); if (w) w.classList.add('flash'); }
@@ -267,7 +267,8 @@ app.addEventListener('focusout', () => setTimeout(() => { if (pendingRender) ren
 
 // ---------- início ----------
 async function main() {
-  if (!(await roomExists(code))) { location.replace('/?erro=sala'); return; }
+  if (!(await openRoom(code))) { location.replace('/?erro=sala'); return; }
+  document.title = `${T.game} — Carteira`;
   Object.assign(net, connect(code, () => ({ role: 'player', pid: cred.id || '', token: cred.token || '' }), (m) => {
     if (m.t === 'you') {
       me = m.id;
