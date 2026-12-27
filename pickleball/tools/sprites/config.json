@@ -2,6 +2,7 @@
  "homem": {
   "view": "back",
   "bodyH": 240,
+  "kit": true,
   "loops": {
    "idle": {
     "lo": 6,
@@ -75,6 +76,255 @@
    "H": 25,
    "C": 31,
    "E": 38
+  }
+ },
+ "mulher": {
+  "view": "back",
+  "bodyH": 240,
+  "kit": true,
+  "segall": [
+   "forehand"
+  ],
+  "loops": {
+   "idle": {
+    "lo": 6,
+    "hi": 106,
+    "minlen": 36,
+    "maxlen": 96,
+    "n": 16,
+    "long": true,
+    "planted": true
+   },
+   "lateral": {
+    "lo": 15,
+    "hi": 106,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 40,
+    "dir": 0
+   },
+   "forward": {
+    "lo": 14,
+    "hi": 48,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 22
+   },
+   "back": {
+    "lo": 9,
+    "hi": 106,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 14
+   }
+  },
+  "strokes": {
+   "forehand": {
+    "S": 12,
+    "B": 42,
+    "C": 49,
+    "E": 69
+   },
+   "backhand": {
+    "S": 22,
+    "B": 30,
+    "C": 36,
+    "E": 58
+   },
+   "smash": {
+    "S": 9,
+    "B": 42,
+    "C": 47,
+    "E": 78
+   },
+   "dinkfh": {
+    "S": 12,
+    "B": 30,
+    "C": 48,
+    "E": 81
+   },
+   "dinkbh": {
+    "S": 9,
+    "B": 27,
+    "C": 42,
+    "E": 69,
+    "mirror": true
+   }
+  },
+  "serve": {
+   "H": 47,
+   "C": 52,
+   "E": 60
+  }
+ },
+ "rival-homem": {
+  "view": "front",
+  "bodyH": 160,
+  "segall": [
+   "smash",
+   "forward"
+  ],
+  "loops": {
+   "idle": {
+    "lo": 6,
+    "hi": 106,
+    "minlen": 36,
+    "maxlen": 96,
+    "n": 16,
+    "long": true,
+    "planted": true
+   },
+   "lateral": {
+    "lo": 15,
+    "hi": 93,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 34,
+    "dir": 0
+   },
+   "forward": {
+    "lo": 8,
+    "hi": 34,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 19
+   },
+   "back": {
+    "lo": 6,
+    "hi": 106,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 20
+   }
+  },
+  "strokes": {
+   "forehand": {
+    "S": 12,
+    "B": 46,
+    "C": 54,
+    "E": 84
+   },
+   "backhand": {
+    "S": 12,
+    "B": 40,
+    "C": 48,
+    "E": 75,
+    "mirror": true
+   },
+   "smash": {
+    "S": 12,
+    "B": 42,
+    "C": 46,
+    "E": 78
+   },
+   "dinkfh": {
+    "S": 15,
+    "B": 30,
+    "C": 45,
+    "E": 93
+   },
+   "dinkbh": {
+    "S": 12,
+    "B": 27,
+    "C": 42,
+    "E": 84,
+    "mirror": true
+   }
+  },
+  "serve": {
+   "H": 59,
+   "C": 66,
+   "E": 74
+  }
+ },
+ "rival-mulher": {
+  "view": "front",
+  "bodyH": 160,
+  "segall": [
+   "forehand",
+   "backhand",
+   "dinkbh"
+  ],
+  "loops": {
+   "idle": {
+    "lo": 6,
+    "hi": 106,
+    "minlen": 36,
+    "maxlen": 96,
+    "n": 16,
+    "long": true,
+    "planted": true
+   },
+   "lateral": {
+    "lo": 9,
+    "hi": 106,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 32,
+    "dir": 0
+   },
+   "forward": {
+    "lo": 9,
+    "hi": 44,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 18
+   },
+   "back": {
+    "lo": 6,
+    "hi": 106,
+    "minlen": 8,
+    "maxlen": 44,
+    "n": 16,
+    "len": 20
+   }
+  },
+  "strokes": {
+   "forehand": {
+    "S": 18,
+    "B": 54,
+    "C": 61,
+    "E": 87
+   },
+   "backhand": {
+    "S": 9,
+    "B": 34,
+    "C": 43,
+    "E": 66,
+    "mirror": true
+   },
+   "smash": {
+    "S": 12,
+    "B": 40,
+    "C": 44,
+    "E": 72
+   },
+   "dinkfh": {
+    "S": 12,
+    "B": 27,
+    "C": 42,
+    "E": 72
+   },
+   "dinkbh": {
+    "S": 12,
+    "B": 27,
+    "C": 45,
+    "E": 87,
+    "mirror": true
+   }
+  },
+  "serve": {
+   "H": 74,
+   "C": 78,
+   "E": 86
   }
  }
 }

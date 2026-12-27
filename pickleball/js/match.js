@@ -182,19 +182,17 @@ PB.Match = (function () {
     dressEveryone() {
       const L = PB.Looks;
       if (!L) return;
+      // You are the athlete you picked, in the kit you picked; the other
+      // athlete plays beside you in the team's own. Across the net, the two
+      // rivals. `sprite` names the set the renderer draws each one from: the
+      // near pair filmed from behind, the far pair from the front.
+      const you = L.normalize(this.cfg.look);
       let rival = 0;
       for (const p of this.players) {
-        if (p.ctrl === 'human') p.look = L.normalize(this.cfg.look);
-        else if (p.team === 0) p.look = L.CAST.mate;
+        if (p.ctrl === 'human') p.look = you;
+        else if (p.team === 0) p.look = L.mate(you.athlete);
         else p.look = L.CAST.rivals[(rival++) % L.CAST.rivals.length];
-      }
-      // The athlete each one is drawn as, where the renderer has sprites: the
-      // near pair seen from behind, the far pair seen from the front.
-      rival = 0;
-      for (const p of this.players) {
-        if (p.ctrl === 'human') p.sprite = 'homem';
-        else if (p.team === 0) p.sprite = 'mulher';
-        else p.sprite = ['rival-homem', 'rival-mulher'][(rival++) % 2];
+        p.sprite = p.look.sprite || p.look.athlete;
       }
     }
 

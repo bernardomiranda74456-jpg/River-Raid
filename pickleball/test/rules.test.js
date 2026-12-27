@@ -1277,39 +1277,61 @@ test('os gestos continuam: arco é lob, para baixo é slice, inclinação é dir
 });
 
 // ── quem é quem ───────────────────────────────────────────────────────────
-test('o humano veste a escolha do menu e o elenco em volta é fixo', () => {
-  const m = mk({ format: 'doubles', look: { skin: 'claro', hair: 'loiro', style: 'rabo', garment: 'short', shirt: 'azul', bottom: 'branco' } });
+test('o humano é o atleta que escolheu, com as cores que escolheu, e o outro joga ao lado', () => {
+  const m = mk({ format: 'doubles', look: { athlete: 'mulher', shirt: 'azul', bottom: 'branco' } });
   const you = m.players[m.humanIdx];
-  eq(you.look, { skin: 'claro', hair: 'loiro', style: 'rabo', garment: 'short', shirt: 'azul', bottom: 'branco' }, 'a escolha do menu, cabelo comprido de short');
+  eq([you.look.athlete, you.look.shirt, you.look.bottom], ['mulher', 'azul', 'branco'], 'a escolha do menu');
+  eq(you.sprite, 'mulher', 'e o conjunto de sprites dela');
+  eq([you.look.style, you.look.skin, you.look.garment], ['rabo', 'escuro', 'saia'], 'com o desenho dela de reserva');
   const mate = m.players.find(p => p.team === 0 && p.ctrl !== 'human');
-  eq([mate.look.style, mate.look.skin, mate.look.garment], ['rabo', 'escuro', 'saia'], 'a parceira: mulher de pele escura, de saia');
-  const [homem, mulher] = [m.players.find(p => p.team === 1 && p.look.style === 'curto'), m.players.find(p => p.team === 1 && p.look.style === 'rabo')];
-  eq([homem.look.garment, mulher.look.garment], ['short', 'saia'], 'o rival de short, a rival de saia');
-  ok(!mate.look.shirt && !mate.look.bottom, 'a parceira fica com o uniforme do time');
-  ok(m.players.filter(p => p.team === 1).every(p => !p.look.shirt && !p.look.bottom), 'os rivais ficam com o uniforme deles');
+  eq([mate.look.athlete, mate.sprite], ['homem', 'homem'], 'o outro atleta é o parceiro');
+  ok(!mate.look.shirt && !mate.look.bottom, 'o parceiro fica com o uniforme do time');
+
+  const n = mk({ format: 'doubles', look: { athlete: 'homem' } });
+  eq(n.players[n.humanIdx].sprite, 'homem', 'escolhendo ele');
+  const parceira = n.players.find(p => p.team === 0 && p.ctrl !== 'human');
+  eq([parceira.sprite, parceira.look.style, parceira.look.skin, parceira.look.garment], ['mulher', 'rabo', 'escuro', 'saia'],
+     'a parceira: mulher de pele escura, de saia');
+
   const rivals = m.players.filter(p => p.team === 1);
   eq(rivals.length, 2, 'dois rivais');
-  ok(rivals.some(p => p.look.style === 'curto' && p.look.skin === 'claro'), 'um rival homem de pele clara');
-  ok(rivals.some(p => p.look.style === 'rabo' && p.look.skin === 'escuro'), 'uma rival mulher de pele escura');
+  ok(rivals.every(p => !p.look.shirt && !p.look.bottom), 'os rivais ficam com o uniforme deles');
+  ok(rivals.some(p => p.sprite === 'rival-homem' && p.look.style === 'curto' && p.look.skin === 'claro' && p.look.garment === 'short'),
+     'um rival homem de pele clara, de short');
+  ok(rivals.some(p => p.sprite === 'rival-mulher' && p.look.style === 'rabo' && p.look.skin === 'escuro' && p.look.garment === 'saia'),
+     'uma rival mulher de pele escura, de saia');
   ok(rivals[0].look.hair !== rivals[1].look.hair, 'rivais com cabelos diferentes');
 });
 
 test('uma escolha inválida cai no padrão, chave por chave', () => {
   const L = PB.Looks;
   const padrao = Object.assign({}, L.DEFAULT, { shirt: null, bottom: null });
+  eq(padrao.athlete, 'homem', 'o padrão é ele');
   eq(L.normalize(null), padrao, 'nada escolhido');
-  eq(L.normalize({ skin: 'verde', hair: 'preto', style: 7, garment: 'calça', shirt: 'rosa', bottom: 'roxo' }),
-     { skin: L.DEFAULT.skin, hair: 'preto', style: L.DEFAULT.style, garment: 'short', shirt: null, bottom: null }, 'só o que existe passa');
-  eq(L.normalize({ style: 'rabo' }).garment, 'saia', 'sem escolha de roupa, cabelo comprido veste saia');
-  eq(L.normalize({ style: 'rabo', garment: 'short' }).garment, 'short', 'mas a escolha vale mais que o cabelo');
-  eq(L.normalize({ style: 'curto', garment: 'saia' }).garment, 'saia', 'e cabelo curto pode vestir saia');
+  eq(L.normalize({ athlete: 'robô', shirt: 'rosa', bottom: 'roxo' }), padrao, 'só o que existe passa');
+  eq(L.normalize({ athlete: 'mulher' }).garment, 'saia', 'ela veste saia');
+  eq(L.normalize({ athlete: 'homem' }).garment, 'short', 'ele veste short');
+  // escolhas guardadas antes de existirem os atletas
+  eq(L.normalize({ style: 'rabo' }).athlete, 'mulher', 'rabo de cavalo guardado vira ela');
+  eq(L.normalize({ style: 'curto', garment: 'saia' }).athlete, 'mulher', 'saia guardada vira ela');
+  eq(L.normalize({ style: 'curto', garment: 'short', skin: 'claro' }).athlete, 'homem', 'cabelo curto de short vira ele');
+  eq(L.normalize({ athlete: 'homem', style: 'rabo' }).athlete, 'homem', 'mas a escolha de atleta vale mais');
   eq(L.normalize({ shirt: 'verde', bottom: 'vermelho' }).shirt, 'verde', 'uma camisa da lista passa');
   eq(L.normalize({ bottom: 'vermelho' }).bottom, 'vermelho', 'uma cor de saia ou short da lista passa');
-  for (const k of L.BOTTOM_ORDER) ok(/^#[0-9a-f]{6}$/i.test(L.BOTTOM[k]), 'saia/short ' + k + ' tem cor');
+  eq(L.mate('homem').athlete, 'mulher', 'quem não foi escolhido joga ao lado');
+  eq(L.mate('mulher').athlete, 'homem', 'nos dois sentidos');
   eq(mk({}).players[0].look, padrao, 'sem escolha, o padrão');
+  for (const k of L.BOTTOM_ORDER) ok(/^#[0-9a-f]{6}$/i.test(L.BOTTOM[k]), 'saia/short ' + k + ' tem cor');
   for (const k of L.SHIRT_ORDER) ok(/^#[0-9a-f]{6}$/i.test(L.SHIRT[k]), 'camisa ' + k + ' tem cor');
-  for (const k of L.SKIN_ORDER) ok(/^#[0-9a-f]{6}$/i.test(L.SKIN[k]), 'tom de pele ' + k + ' tem cor');
-  for (const k of L.HAIR_ORDER) ok(/^#[0-9a-f]{6}$/i.test(L.HAIR[k]), 'cabelo ' + k + ' tem cor');
+  for (const a of L.ATHLETE) {
+    const d = L.ATHLETES[a];
+    ok(L.SKIN[d.skin] && L.HAIR[d.hair], 'o desenho de reserva de ' + a + ' tem pele e cabelo');
+    ok(PB.SPRITES[a] && PB.SPRITES[a].view === 'back', a + ' tem sprites, visto de costas');
+  }
+  for (const r of L.CAST.rivals) {
+    ok(L.SKIN[r.skin] && L.HAIR[r.hair], 'o desenho de reserva de ' + r.sprite + ' tem pele e cabelo');
+    ok(PB.SPRITES[r.sprite] && PB.SPRITES[r.sprite].view === 'front', r.sprite + ' tem sprites, visto de frente');
+  }
 });
 
 // ── o gesto decide o golpe ────────────────────────────────────────────────
@@ -1427,8 +1449,10 @@ test('sprites: cada jogador sabe que atleta é, a dupla de perto de costas e a d
   for (const p of m.players) {
     ok(typeof p.sprite === 'string' && p.sprite.length > 0, 'jogador ' + p.id + ' tem atleta');
     const S = PB.SPRITES[p.sprite];
-    if (S) eq(S.view, p.team === 0 ? 'back' : 'front', 'vista do jogador ' + p.id);
+    ok(S, 'o atleta ' + p.sprite + ' tem sprites');
+    eq(S.view, p.team === 0 ? 'back' : 'front', 'vista do jogador ' + p.id);
   }
+  eq(new Set(m.players.map(p => p.sprite)).size, 4, 'quatro atletas diferentes em quadra');
   const rivals = m.players.filter(p => p.team === 1).map(p => p.sprite);
   ok(new Set(rivals).size === rivals.length, 'adversários diferentes entre si');
 });

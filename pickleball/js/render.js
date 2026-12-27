@@ -260,7 +260,8 @@ PB.Renderer = (function () {
       if (!p._look) {
         const i = p.id;
         const L = PB.Looks;
-        const l = p.look && L ? L.normalize(p.look) : null;
+        // the match hands every player a full look; anything else is read as a menu pick
+        const l = p.look && L ? (L.SKIN[p.look.skin] && L.HAIR[p.look.hair] ? p.look : L.normalize(p.look)) : null;
         p._look = {
           skin: l ? L.SKIN[l.skin] : COL.skin[i % COL.skin.length],
           hair: l ? L.HAIR[l.hair] : COL.hair[(i * 2 + 1) % COL.hair.length],
@@ -902,13 +903,117 @@ PB.Renderer = (function () {
   // Every strip starts and ends in the ready pose, so one can follow any other;
   // the change is also cross-faded over a few frames.
   const SPR_FT = 5.4;           // an athlete standing ready is this tall, in feet
-  const SPR_BLEND = 0.06;       // s over which one movement fades into the next
+  const SPR_BLEND = 0.09;       // s over which one movement dissolves into the next
   const SPR_IMG = {};
   function sprImg(id) {
     let el = SPR_IMG[id];
     if (el === undefined) el = SPR_IMG[id] = (typeof document !== 'undefined' && document.getElementById(id)) || null;
     return el && el.complete && el.naturalWidth ? el : null;
   }
+  // ── the kit ──────────────────────────────────────────────────────────────
+  // The athletes were filmed in the team's yellow and navy. Another shirt, or
+  // another colour of skirt or shorts, is painted over those two colours and
+  // nothing else: a pixel counts as shirt by its yellow and as skirt or
+  // shorts by its dark blue, and keeps its own light and shade under the new
+  // colour. Skin, hair, shoes and paddle are none of those and stay as filmed.
+  function ramp(v, a, b) { return v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a); }
+  // Repaints the filmed kit. The pictures arrive with the kit written in exact
+  // colours by the sprite pipeline (tools/sprites/kit.py): every pixel of the
+  // shirt on one yellow hue, every pixel of the skirt or shorts on one navy
+  // hue never darker than a floor, and nothing else on either. Film does not
+  // keep to one colour, so that sorting is done there, with time to look at
+  // shape; here two narrow bands of hue are enough, and the brightness of the
+  // pixel carries the fold. Kept in step with `repaint` in kit.py.
+  function repaint(img, shirt, bottom) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) return null;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    let d;
+    try { d = g.getImageData(0, 0, w, h); } catch (e) { return null; }   // a page opened from disk may not read its own pictures
+    const px = d.data;
+    const S = shirt ? hexRgb(shirt) : null, B = bottom ? hexRgb(bottom) : null;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] === 0) continue;
+      const r = px[i], gr = px[i + 1], b = px[i + 2];
+      const mx = r > gr ? (r > b ? r : b) : (gr > b ? gr : b);
+      const mn = r < gr ? (r < b ? r : b) : (gr < b ? gr : b);
+      const dl = mx - mn;
+      if (dl < 12) continue;                      // greys: shoes, paddle, dark hair
+      const sat = dl / mx, val = mx / 255;
+      const hue = 60 * (mx === r ? ((gr - b) / dl + 6) % 6 : mx === gr ? (b - r) / dl + 2 : (r - gr) / dl + 4);
+      let to = null, k = 0, sh = 1;
+      if (S && hue > 36 && hue < 64) {
+        to = S;
+        k = ramp(hue, 36, 42) * (1 - ramp(hue, 58, 64)) * ramp(sat, 0.30, 0.45) * ramp(val, 0.20, 0.28);
+        sh = 0.42 + 0.58 * ramp(val, 0.30, 0.98);
+      } else if (B && dl >= 14 && hue > 200 && hue < 246) {
+        to = B;
+        k = ramp(hue, 200, 208) * (1 - ramp(hue, 238, 246)) * ramp(sat, 0.24, 0.38) * (1 - ramp(val, 0.62, 0.74));
+        sh = 0.62 + 0.38 * ramp(val, 0.17, 0.34);
+      }
+      if (!to || k <= 0) continue;
+      px[i] = r + (to[0] * sh - r) * k;
+      px[i + 1] = gr + (to[1] * sh - gr) * k;
+      px[i + 2] = b + (to[2] * sh - b) * k;
+    }
+    g.putImageData(d, 0, 0);
+    return cv;
+  }
+  function hexRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const Kit = {
+    made: {},           // picture | shirt | bottom → its repainted canvas, or 0 where it cannot be made
+    at: -1,
+    // the colours a look asks for beyond the team's own, or null
+    of(look) {
+      const L = PB.Looks;
+      if (!look || !L) return null;
+      const s = look.shirt && look.shirt !== L.DEFAULT_SHIRT ? L.SHIRT[look.shirt] : null;
+      const b = look.bottom && look.bottom !== L.DEFAULT_BOTTOM ? L.BOTTOM[look.bottom] : null;
+      return s || b ? { s, b, key: (s || '') + '|' + (b || '') } : null;
+    },
+    // The picture in that kit. Repainting takes a moment, so at most one
+    // picture is done per frame, and until then the filmed one is shown.
+    image(id, img, kit, t) {
+      if (!kit) return img;
+      // one kit at a time: an athlete's pictures in one kit take some 35 MB, so those of the kit before go
+      if (this.key !== kit.key) {
+        for (const k in this.made) if (this.made[k]) this.made[k].width = this.made[k].height = 0;
+        this.made = {}; this.key = kit.key;
+      }
+      const key = id + '|' + kit.key;
+      let cv = this.made[key];
+      if (cv === undefined && (t === undefined || Math.abs(t - this.at) > 0.012)) {
+        this.at = t === undefined ? -1 : t;
+        cv = this.made[key] = repaint(img, kit.s, kit.b) || 0;
+      }
+      return cv || img;
+    },
+    // Repaints an athlete's pictures ahead of the match, one at a time between
+    // frames, so that the first rally in a new kit does not stutter.
+    warm(set, look) {
+      clearTimeout(this.timer);
+      const kit = this.of(look), c = PB.SPRITES && PB.SPRITES[set];
+      if (!kit || !c) return;
+      const step = () => {
+        for (const n in c.anims) {
+          const o = c.anims[n], im = sprImg(o.img);
+          if (im && (this.key !== kit.key || this.made[o.img + '|' + kit.key] === undefined)) {
+            this.image(o.img, im, kit);
+            this.timer = setTimeout(step, 60);
+            return;
+          }
+        }
+      };
+      this.timer = setTimeout(step, 700);
+    },
+  };
+
   const Sprite = {
     // the athlete's sprite set, once its waiting loop has decoded
     set(p) {
@@ -954,8 +1059,14 @@ PB.Renderer = (function () {
 
       // running: with a little stickiness, so a diagonal does not flicker between strips
       const sp = p.speedN || 0;
-      const run = p._sprRun || (p._sprRun = { on: false, lat: true });
-      run.on = run.on ? sp > 0.07 : sp > 0.15;
+      // A player nudging into place crosses the threshold several times a
+      // second, and each crossing would swap the steps for the waiting pose
+      // and back. So the swap waits until the new state has held a moment:
+      // briefly to start running, a little longer to stop.
+      const run = p._sprRun || (p._sprRun = { on: false, lat: true, since: t });
+      const want = run.on ? sp > 0.07 : sp > 0.15;
+      if (want === run.on) run.since = t;
+      else if (t - run.since > (want ? 0.07 : 0.16) || t < run.since) { run.on = want; run.since = t; }
       if (run.on) {
         const mir = cam.side === 1 ? -1 : 1;
         const sx = (p.vx || 0) * mir, sz = (p.vz || 0) * mir;      // screen right, and away from the camera
@@ -964,7 +1075,8 @@ PB.Renderer = (function () {
         const cyc = ((p.runPhase || 0) / (Math.PI * 2)) % 1;
         if (run.lat) {
           const a = usable(A.lateral);
-          if (a) return { a, f: cyc * a.n, mirror: (sx < 0) !== ((a.dir || 1) < 0), loop: true };
+          // a clip that travels one way is mirrored for the other; one that steps on the spot (dir 0) never is
+          if (a) return { a, f: cyc * a.n, mirror: a.dir !== 0 && (sx < 0) !== ((a.dir || 1) < 0), loop: true };
         } else {
           // toward the net is away from the camera for the near pair, toward it for the far pair
           const toNet = (c.view === 'back') === (sz > 0);
@@ -976,9 +1088,10 @@ PB.Renderer = (function () {
       return { a, f: (t + p.id * 1.7) * (a.fps || 8), loop: true };
     },
 
-    blit(ctx, a, fi, x, y, k, mirror, alpha) {
-      const img = sprImg(a.img);
+    blit(ctx, a, fi, x, y, k, mirror, alpha, kit, t) {
+      let img = sprImg(a.img);
       if (!img) return;
+      if (kit) img = Kit.image(a.img, img, kit, t);
       const sx = (fi % a.cols) * a.cw, sy = Math.floor(fi / a.cols) * a.ch;
       const dw = a.cw * k, dh = a.ch * k;
       ctx.save();
@@ -993,6 +1106,32 @@ PB.Renderer = (function () {
       ctx.restore();
     },
 
+    // One movement gives way to the next as a true dissolve: the two poses are
+    // added on a scratch canvas in the shares u and 1 - u and laid on the court
+    // as one figure. Drawn one over the other instead, a runner pulling up
+    // into the waiting crouch showed as two whole athletes for a frame.
+    dissolve(ctx, q, a, fi, mirror, base, k, u, kit, t) {
+      if (typeof document === 'undefined') return false;
+      const m = ctx.getTransform ? ctx.getTransform() : null;
+      const dpr = Math.min(3, Math.max(1, m ? Math.hypot(m.a, m.b) : 1));        // the court's own pixels per point
+      const half = Math.max(a.cw, q.a.cw) * k + 2, up = Math.max(a.oy, q.a.oy) * k + 2;
+      const down = Math.max(a.ch - a.oy, q.a.ch - q.a.oy) * k + 2;
+      const W = Math.ceil(2 * half * dpr), H = Math.ceil((up + down) * dpr);
+      if (!(W > 0 && H > 0) || W > 2048 || H > 2048) return false;
+      const cv = this.pad || (this.pad = document.createElement('canvas'));
+      if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+      const g = cv.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, W, H);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      this.blit(g, q.a, q.fi, half, up, k, q.mirror, 1 - u, kit, t);
+      this.blit(g, a, fi, half, up, k, mirror, u, kit, t);
+      ctx.drawImage(cv, 0, 0, W, H, base.x - half, base.y - up, W / dpr, H / dpr);
+      return true;
+    },
+
     draw(ctx, cam, p, base, s, isMe, c) {
       const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
       const P = { s, X: v => base.x + v * s, Y: v => base.y - v * s };
@@ -1004,10 +1143,22 @@ PB.Renderer = (function () {
       const st = p._spr || (p._spr = { key: '', last: null, prev: null, at: 0 });
       const key = a.img + (cur.mirror ? '|m' : '');
       if (key !== st.key) { st.prev = st.last; st.at = t; st.key = key; }
-      this.blit(ctx, a, fi, base.x, base.y, k, !!cur.mirror, 1);
-      const u = (t - st.at) / SPR_BLEND;
-      if (st.prev && u < 1) this.blit(ctx, st.prev.a, st.prev.fi, base.x, base.y, k, st.prev.mirror, 1 - u);
+      const kit = Kit.of(p.look);
+      const u = (t - st.at) / SPR_BLEND, q = st.prev;
+      if (q && u >= 0 && u < 1 && !this.dissolve(ctx, q, a, fi, !!cur.mirror, base, k, u, kit, t)) {
+        this.blit(ctx, a, fi, base.x, base.y, k, !!cur.mirror, 1, kit, t);
+        this.blit(ctx, q.a, q.fi, base.x, base.y, k, q.mirror, 1 - u, kit, t);
+      } else if (!q || !(u >= 0 && u < 1)) {
+        this.blit(ctx, a, fi, base.x, base.y, k, !!cur.mirror, 1, kit, t);
+      }
       st.last = { a, fi, mirror: !!cur.mirror };
+      // the other movements get their kit one per frame, before they are needed
+      if (kit) {
+        for (const n in c.anims) {
+          const o = c.anims[n], im = sprImg(o.img);
+          if (im && Kit.made[o.img + '|' + kit.key] === undefined) { Kit.image(o.img, im, kit, t); break; }
+        }
+      }
     },
   };
 
@@ -2307,5 +2458,6 @@ PB.Renderer = (function () {
   Renderer.Cam = Cam;
   Renderer.Char = Char;
   Renderer.Sprite = Sprite;
+  Renderer.Kit = Kit;
   return Renderer;
 })();

@@ -30,12 +30,12 @@ aparelho.
 
 Dificuldade: **Fácil** (golpe automático, faltas assistidas) e **Pro** (você
 golpeia, faltas assistidas). Partidas de 5 ou 11 pontos, melhor de 1 ou de 3
-sets, sempre com 2 de vantagem. Na tela seguinte você monta o seu jogador:
-cabelo curto ou comprido com rabo de cavalo, cor do cabelo (loiro, castanho,
-preto), tom de pele (claro, dourado, moreno, escuro), cor da camisa (amarela,
-azul, verde, branca), saia ou short, e a cor dela ou dele (marinho, branco,
-azul, vermelho), com o boneco desenhado ao vivo pelo próprio jogo. A parceira é uma mulher de pele escura; a dupla
-adversária, um homem de pele clara e uma mulher de pele escura.
+sets, sempre com 2 de vantagem. Na tela seguinte você escolhe o seu atleta,
+**Jogador** ou **Jogadora**, a cor da camisa (amarela, azul, verde, branca) e a
+cor do short ou da saia (marinho, branco, azul, vermelho). O retrato ao lado
+mostra o atleta já com as cores escolhidas. Quem não foi escolhido joga ao seu
+lado, de amarelo e marinho. A dupla adversária, de coral, é um homem de pele
+clara e uma mulher de pele escura.
 
 ## Visual
 
@@ -124,6 +124,30 @@ ficava inteira fora do quadro.
 Custo: 0,62 ms por quadro para a torcida inteira, desenhada em lote por cor.
 
 ## Jogadores
+
+Desde a v60 os quatro jogadores em quadra são atletas realistas, animados por
+vídeo. Cada movimento é um clipe curto gerado no vidIQ a partir de uma imagem
+só do atleta: espera, passo lateral, corrida para a rede, recuo, forehand,
+backhand, smash, saque e dois dinks. A sua dupla é vista de costas e a
+adversária de frente, 726 quadros ao todo em 40 atlas (`img/spr/`, 5,2 MB).
+
+- **Do clipe ao jogo** (`tools/sprites/`): `prep.py` recorta o atleta do fundo,
+  `build.py` acha a passada das corridas, reamostra os golpes em volta do
+  quadro de contato, ancora os quadros e grava os atlas com a tabela em
+  `js/sprites.js`. `config.json` diz de que trecho de cada clipe sai cada
+  movimento.
+- **Cor da roupa** (`kit.py`): a filmagem não mantém uma cor só. A dobra mais
+  funda do marinho é preta e a camisa amarela na sombra fica da cor da pele
+  bronzeada. Por isso a camisa e o short ou saia são separados na montagem,
+  por cor e por forma, e gravados cada um num matiz exato que mais nada na
+  figura pode ter. O jogo recolore por esses dois matizes, e o brilho do pixel
+  carrega a dobra do tecido. Só o seu atleta troca de cor.
+- **No jogo,** o estado do jogador escolhe a tira e o quadro. A troca de um
+  movimento para outro é uma dissolução de 90 ms, e a passagem entre parado e
+  correndo espera o novo estado durar um instante, para não piscar.
+
+Sem as imagens, ou com `PB.Renderer.FLAGS.sprites = false`, volta o boneco
+articulado descrito a seguir.
 
 Cada jogador é um boneco articulado desenhado por quadro: cabeça com cabelo (quatro
 estilos), tronco com gola e manga, dois braços e duas pernas resolvidos por

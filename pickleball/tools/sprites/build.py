@@ -12,6 +12,8 @@ import numpy as np
 from PIL import Image
 
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(os.path.dirname(HERE))                 # the game's folder
 CLIPS = os.path.join(HERE, 'clips')                           # the source clips, one folder per athlete
@@ -26,7 +28,17 @@ def frames_of(char, clip):
     return d, stats
 
 def load(d, i):
-    return Image.open(f'{d}/cut_{i:03d}.png').convert('RGBA')
+    # Whatever is left of the magenta backdrop shows as red and blue both
+    # above green: a purple cast on a flying ponytail, pink on white socks.
+    # Nothing the athletes wear is that colour, so the excess comes out.
+    a = np.asarray(Image.open(f'{d}/cut_{i:03d}.png').convert('RGBA')).astype(np.int16)
+    spill = np.clip(np.minimum(a[..., 0], a[..., 2]) - a[..., 1], 0, None)
+    a[..., 0] -= spill; a[..., 2] -= spill
+    # An athlete whose kit the player may recolour has it written in exact
+    # colours, so that the game can tell shirt and shorts by hue alone (kit.py).
+    if CFG.get(os.path.basename(os.path.dirname(d)), {}).get('kit'):
+        a = kit.exact(a.astype(np.float64))[0]
+    return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
 def descr(d, st, i):
     # the silhouette, centred on the pelvis and sat on its own lowest point
@@ -112,6 +124,17 @@ def build_char(char):
         ground = max(st[i]['y1'] for i in range(a, b + 1))
         if lc.get('planted'):
             anchors = [(st[0]['fx'], st[0]['y1'])] * n
+        elif lc.get('dir') == 0:
+            # Side steps taken on the spot go one way and come back, so there
+            # is no steady drift to take out: each frame hangs from its own
+            # pelvis, the middle of three to ride over a paddle crossing the
+            # hips, and the feet do the stepping under it. Hung from a straight
+            # line instead, the body swung a fifth of its width around the
+            # player's place on court and jumped when the steps gave way to
+            # the waiting pose.
+            off = st[0]['fx'] - st[0]['cx']
+            mid = lambda i: sorted(st[j]['cx'] for j in (max(i - 1, 0), i, min(i + 1, len(st) - 1)))[1]
+            anchors = [(mid(i) + off, ground) for i in idx]
         else:
             # the pelvis, with the clip's slow drift taken out between the two ends of the loop
             off = st[0]['fx'] - st[0]['cx']

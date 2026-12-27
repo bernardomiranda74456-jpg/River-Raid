@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v59)
+## App para iPhone (o jogo continua na v60)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,52 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v60
+
+Os quatro jogadores em quadra são atletas realistas, e a tela "Seu jogador"
+passa a oferecer atletas prontos.
+
+- **Parceira e adversários por vídeo.** Mais 30 clipes do vidIQ (MiniMax H3,
+  480p, 4 s, 12 créditos cada), dez por atleta: a parceira vista de costas, o
+  adversário e a adversária vistos de frente. Com os do seu jogador são 40
+  clipes, 726 quadros e 40 atlas, 5,2 MB. O arquivo do jogo passa de 3,4 MB
+  para 8,4 MB. Os clipes de origem ficam em `tools/sprites/clips/`.
+- **Tela "Seu jogador".** Você escolhe **Jogador** ou **Jogadora**, a cor da
+  camisa e a cor do short ou da saia. Quem não foi escolhido joga ao seu lado.
+  As opções de cabelo, cor do cabelo e tom de pele saíram: valiam para o
+  boneco, não para um atleta filmado. Uma escolha guardada em versão anterior
+  é lida assim: rabo de cavalo ou saia vira Jogadora, o resto vira Jogador, e
+  as cores de camisa e de short ou saia são mantidas.
+- **Cor da roupa sem manchas** (`tools/sprites/kit.py`). Recolorir pela cor do
+  pixel deixava manchas pretas no short branco e douradas na camisa branca,
+  porque a dobra funda do marinho é preta e o amarelo na sombra fica da cor da
+  pele. Agora a camisa e o short ou saia são separados na montagem dos atlas,
+  por cor e por forma, e gravados cada um num matiz exato. O jogo recolore por
+  esses dois matizes em 30 a 50 ms por atlas, antes de 50 a 130 ms, e faz isso
+  enquanto o menu está na tela. Só um uniforme fica na memória por vez.
+- **Recorte mais firme** (`prep.py`). Um segmentador de pessoas recupera a
+  figura nos quadros em que o fundo do clipe muda de cor, sombras e manchas do
+  chão saem, e bolinhas soltas e faixas na borda do quadro também. O modelo
+  usado, `u2net_human_seg.onnx`, não fica no repositório: o caminho vai em
+  `SPR_SEG`. Na montagem, o resto de magenta do fundo sai do cabelo e das meias.
+- **Passo lateral no lugar.** Nos três atletas novos o passo lateral vai e
+  volta sem sair do lugar. Cada quadro agora pende do próprio quadril. Preso a
+  uma linha reta, o corpo balançava até 17 pixels e saltava ao voltar à pose
+  de espera.
+- **Troca de movimento.** A passagem entre parado e correndo espera o novo
+  estado durar 0,07 s para começar e 0,16 s para parar, em vez de piscar a cada
+  ajuste de posição. A fusão virou uma dissolução de 90 ms feita fora da tela:
+  antes, por um quadro, apareciam dois atletas inteiros.
+- **Tela deitada.** O cartão "Seu jogador" cabe inteiro com o celular deitado,
+  com os dois botões lado a lado.
+- **Corrigido:** um toque nas opções do jogador gravava um campo sem nome na
+  configuração guardada.
+- **Limites conhecidos.** O modelo de vídeo desenha uma bolinha na mão ou na
+  raquete em alguns quadros de saque e de contato. O encontro da raquete com a
+  bola do jogo é aproximado. Cada atleta de perto ocupa cerca de 35 MB de
+  memória depois de decodificado, e cada adversário cerca de 20 MB.
+- 108 testes. A auditoria de regras segue limpa.
 
 ## v59
 

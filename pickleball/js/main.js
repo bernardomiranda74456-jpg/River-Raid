@@ -62,7 +62,7 @@
   }
 
   // ── option buttons ───────────────────────────────────────────────────────
-  document.querySelectorAll('.opts').forEach(grp => {
+  document.querySelectorAll('.opts[data-group]').forEach(grp => {
     grp.addEventListener('click', e => {
       const b = e.target.closest('.opt');
       if (!b) return;
@@ -81,12 +81,12 @@
   }
 
   // ── the player's look ────────────────────────────────────────────────────
-  // Hair style, hair colour and skin tone. The swatches are painted from the
-  // same table the renderer reads, so the menu can never show a colour the
-  // figure does not wear.
+  // Which athlete you are, and the colours of the shirt and of the skirt or
+  // shorts. The swatches are painted from the same table the renderer reads,
+  // so the menu can never show a colour the athlete does not wear.
   const Looks = PB.Looks;
   document.querySelectorAll('.looks').forEach(grp => {
-    const table = { hair: Looks.HAIR, skin: Looks.SKIN, shirt: Looks.SHIRT, bottom: Looks.BOTTOM }[grp.dataset.look] || null;
+    const table = { shirt: Looks.SHIRT, bottom: Looks.BOTTOM }[grp.dataset.look] || null;
     if (table) grp.querySelectorAll('.opt i').forEach(i => { i.style.background = table[i.parentNode.dataset.val]; });
     grp.addEventListener('click', e => {
       const b = e.target.closest('.opt');
@@ -104,18 +104,20 @@
       const key = grp.dataset.look;
       grp.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(cfg.look[key] === b.dataset.val)));
     });
+    // whoever was not picked plays beside you
+    $('lbl-mate').textContent = I18n.t('ui.mate.' + Looks.mate(cfg.look.athlete).athlete);
     // a swatch carries no word, so the label names the pick
-    $('lbl-haircolor').textContent = I18n.t('ui.haircolor') + ' · ' + I18n.t('ui.hair.' + cfg.look.hair);
-    $('lbl-skin').textContent = I18n.t('ui.skin') + ' · ' + I18n.t('ui.skin.' + cfg.look.skin);
     $('lbl-shirt').textContent = I18n.t('ui.shirt') + ' · ' + I18n.t('ui.shirt.' + cfg.look.shirt);
-    // the colour label names the garment that was chosen
+    // the colour label names the garment the athlete wears
     const garment = cfg.look.garment === 'saia' ? 'ui.bottomcolor.skirt' : 'ui.bottomcolor.shorts';
     $('lbl-bottom').textContent = I18n.t(garment) + ' · ' + I18n.t('ui.bottom.' + cfg.look.bottom);
+    // the athlete's pictures are dressed now, while the menu is up, and not during the first rally
+    if (PB.Renderer && PB.Renderer.Kit) PB.Renderer.Kit.warm(cfg.look.athlete, cfg.look);
   }
 
-  // The figure beside the choices is drawn by the game's own rig, facing the
-  // camera in the chosen shirt, so what is chosen here is exactly what plays.
-  // It redraws every frame while the screen is up, which keeps the blink.
+  // The athlete beside the choices is the photograph of the one who plays,
+  // repainted by the same code that dresses the sprites in the match, so the
+  // kit chosen here is exactly the kit on court.
   //
   // The canvas is measured by its box, never by itself: it sits out of the
   // flow (absolute inside the box), so changing its pixel size can never
@@ -124,6 +126,7 @@
   // frame, and the whole screen zoomed away.
   const preview = $('player-preview');
   const previewBox = preview.parentNode;
+  // for the day the portraits are missing: the drawn figure, as before
   const model = { id: 0, team: 0, ctrl: 'cpu', crouch: 0.12, runPhase: 0, speedN: 0, prep: 0, swingT: 0 };
   function drawPreview() {
     if (!$('scr-player').classList.contains('on')) return;
@@ -139,7 +142,18 @@
     const ctx = preview.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    model.look = cfg.look;
+    const id = 'img-retrato-' + cfg.look.athlete;
+    const img = $(id);
+    if (img && img.complete && img.naturalWidth) {
+      const pic = PB.Renderer.Kit.image(id, img, PB.Renderer.Kit.of(cfg.look));
+      // as tall as the box allows, standing on its floor
+      const k = Math.min((h - 14) / img.naturalHeight, (w - 10) / img.naturalWidth);
+      const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(pic, (w - dw) / 2, h - 8 - dh, dw, dh);
+      return;
+    }
+    model.look = Looks.normalize(cfg.look);
     delete model._look;
     const s = h / 7.0;
     PB.Renderer.Char.draw(ctx, { side: 1 }, model, { x: w / 2, y: h - s * 0.7 }, s, false);

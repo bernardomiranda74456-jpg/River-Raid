@@ -133,21 +133,40 @@
   .opt:active { transform: scale(.97); }
   .opt[hidden] { display: none; }
 
-  /* the player: a live figure beside the choices */
+  /* the player: the chosen athlete, in the chosen kit, beside the choices */
   .player { display: flex; gap: 14px; align-items: stretch; }
+  .note { font-size: 12px; color: rgba(255,255,255,.6); line-height: 1.3; }
   /* the box sets the size; the canvas inside is out of the flow, so its
      pixel size can never feed back into the layout */
   .preview {
-    position: relative; overflow: hidden; flex: 0 0 118px; min-height: 212px;
+    position: relative; overflow: hidden; flex: 0 0 128px; min-height: 236px;
     border-radius: 14px; border: 1.5px solid #24384c;
     background: radial-gradient(90% 60% at 50% 100%, #2f86c4 0%, #1d5b86 50%, #122a40 100%);
   }
   .preview canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
   .player-opts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
   .player-opts .opt { min-width: 0; padding: 10px 6px; font-size: 13px; }
+  .player-opts .opts { gap: 6px; }
   .opt.swatch {
-    flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border-radius: 50%;
+    flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
+  }
+  .player-opts .opt.swatch { padding: 0; }
+  .acts { display: flex; flex-direction: column; gap: 16px; }
+  /* a card taller than the screen starts at the top, where it can be scrolled, instead of losing its title */
+  #scr-player { justify-content: safe center; }
+  /* sideways on a phone: a wider, tighter card with the two buttons side by side, so all of it is on screen */
+  @media (orientation: landscape) and (max-height: 560px) {
+    #scr-player { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    #scr-player .card { width: min(560px, 100%); gap: 10px; padding: 12px 16px; }
+    #scr-player h2 { font-size: 20px; margin-bottom: 0; }
+    #scr-player .preview { flex-basis: 132px; min-height: 0; }
+    #scr-player .player-opts { gap: 8px; }
+    #scr-player .player-opts .opt { padding: 8px 6px; }
+    #scr-player .player-opts .opt.swatch { padding: 0; }
+    #scr-player .acts { flex-direction: row-reverse; gap: 10px; }
+    #scr-player .acts .btn { padding: 11px 18px; font-size: 17px; }
+    #scr-player .acts .btn.ghost { flex: 0 0 34%; }
   }
   .opt.swatch i {
     display: block; width: 26px; height: 26px; border-radius: 50%;
@@ -315,17 +334,49 @@
 <div id="app">
   <canvas id="game"></canvas>
   <img id="img-crowd" src="img/crowd.webp" alt="" width="1392" height="792" hidden decoding="async">
-  <!--SPRITES-->
-  <img id="spr-homem-idle" src="img/spr/homem-idle.webp" alt="" width="785" height="1000" hidden decoding="async">
-  <img id="spr-homem-lateral" src="img/spr/homem-lateral.webp" alt="" width="680" height="765" hidden decoding="async">
-  <img id="spr-homem-forward" src="img/spr/homem-forward.webp" alt="" width="594" height="783" hidden decoding="async">
-  <img id="spr-homem-back" src="img/spr/homem-back.webp" alt="" width="740" height="1028" hidden decoding="async">
+  <img id="img-retrato-homem" src="img/retrato-homem.webp" alt="" hidden decoding="async">
+  <img id="img-retrato-mulher" src="img/retrato-mulher.webp" alt="" hidden decoding="async">
+<!--SPRITES-->
+  <img id="spr-homem-idle" src="img/spr/homem-idle.webp" alt="" width="770" height="988" hidden decoding="async">
+  <img id="spr-homem-lateral" src="img/spr/homem-lateral.webp" alt="" width="675" height="765" hidden decoding="async">
+  <img id="spr-homem-forward" src="img/spr/homem-forward.webp" alt="" width="594" height="777" hidden decoding="async">
+  <img id="spr-homem-back" src="img/spr/homem-back.webp" alt="" width="740" height="1024" hidden decoding="async">
   <img id="spr-homem-forehand" src="img/spr/homem-forehand.webp" alt="" width="1220" height="1400" hidden decoding="async">
-  <img id="spr-homem-backhand" src="img/spr/homem-backhand.webp" alt="" width="1095" height="1235" hidden decoding="async">
-  <img id="spr-homem-smash" src="img/spr/homem-smash.webp" alt="" width="1206" height="1420" hidden decoding="async">
-  <img id="spr-homem-dinkfh" src="img/spr/homem-dinkfh.webp" alt="" width="985" height="1165" hidden decoding="async">
-  <img id="spr-homem-dinkbh" src="img/spr/homem-dinkbh.webp" alt="" width="985" height="1205" hidden decoding="async">
+  <img id="spr-homem-backhand" src="img/spr/homem-backhand.webp" alt="" width="1090" height="1235" hidden decoding="async">
+  <img id="spr-homem-smash" src="img/spr/homem-smash.webp" alt="" width="1206" height="1408" hidden decoding="async">
+  <img id="spr-homem-dinkfh" src="img/spr/homem-dinkfh.webp" alt="" width="995" height="1155" hidden decoding="async">
+  <img id="spr-homem-dinkbh" src="img/spr/homem-dinkbh.webp" alt="" width="980" height="1200" hidden decoding="async">
   <img id="spr-homem-serve" src="img/spr/homem-serve.webp" alt="" width="724" height="768" hidden decoding="async">
+  <img id="spr-mulher-idle" src="img/spr/mulher-idle.webp" alt="" width="660" height="996" hidden decoding="async">
+  <img id="spr-mulher-lateral" src="img/spr/mulher-lateral.webp" alt="" width="810" height="1032" hidden decoding="async">
+  <img id="spr-mulher-forward" src="img/spr/mulher-forward.webp" alt="" width="665" height="810" hidden decoding="async">
+  <img id="spr-mulher-back" src="img/spr/mulher-back.webp" alt="" width="645" height="777" hidden decoding="async">
+  <img id="spr-mulher-forehand" src="img/spr/mulher-forehand.webp" alt="" width="1074" height="1008" hidden decoding="async">
+  <img id="spr-mulher-backhand" src="img/spr/mulher-backhand.webp" alt="" width="1065" height="1240" hidden decoding="async">
+  <img id="spr-mulher-smash" src="img/spr/mulher-smash.webp" alt="" width="1265" height="1690" hidden decoding="async">
+  <img id="spr-mulher-dinkfh" src="img/spr/mulher-dinkfh.webp" alt="" width="906" height="976" hidden decoding="async">
+  <img id="spr-mulher-dinkbh" src="img/spr/mulher-dinkbh.webp" alt="" width="918" height="980" hidden decoding="async">
+  <img id="spr-mulher-serve" src="img/spr/mulher-serve.webp" alt="" width="560" height="780" hidden decoding="async">
+  <img id="spr-rival-homem-idle" src="img/spr/rival-homem-idle.webp" alt="" width="500" height="664" hidden decoding="async">
+  <img id="spr-rival-homem-lateral" src="img/spr/rival-homem-lateral.webp" alt="" width="590" height="676" hidden decoding="async">
+  <img id="spr-rival-homem-forward" src="img/spr/rival-homem-forward.webp" alt="" width="497" height="588" hidden decoding="async">
+  <img id="spr-rival-homem-back" src="img/spr/rival-homem-back.webp" alt="" width="455" height="628" hidden decoding="async">
+  <img id="spr-rival-homem-forehand" src="img/spr/rival-homem-forehand.webp" alt="" width="760" height="925" hidden decoding="async">
+  <img id="spr-rival-homem-backhand" src="img/spr/rival-homem-backhand.webp" alt="" width="915" height="930" hidden decoding="async">
+  <img id="spr-rival-homem-smash" src="img/spr/rival-homem-smash.webp" alt="" width="890" height="1040" hidden decoding="async">
+  <img id="spr-rival-homem-dinkfh" src="img/spr/rival-homem-dinkfh.webp" alt="" width="700" height="820" hidden decoding="async">
+  <img id="spr-rival-homem-dinkbh" src="img/spr/rival-homem-dinkbh.webp" alt="" width="730" height="815" hidden decoding="async">
+  <img id="spr-rival-homem-serve" src="img/spr/rival-homem-serve.webp" alt="" width="508" height="579" hidden decoding="async">
+  <img id="spr-rival-mulher-idle" src="img/spr/rival-mulher-idle.webp" alt="" width="490" height="672" hidden decoding="async">
+  <img id="spr-rival-mulher-lateral" src="img/spr/rival-mulher-lateral.webp" alt="" width="630" height="676" hidden decoding="async">
+  <img id="spr-rival-mulher-forward" src="img/spr/rival-mulher-forward.webp" alt="" width="427" height="564" hidden decoding="async">
+  <img id="spr-rival-mulher-back" src="img/spr/rival-mulher-back.webp" alt="" width="555" height="644" hidden decoding="async">
+  <img id="spr-rival-mulher-forehand" src="img/spr/rival-mulher-forehand.webp" alt="" width="730" height="910" hidden decoding="async">
+  <img id="spr-rival-mulher-backhand" src="img/spr/rival-mulher-backhand.webp" alt="" width="685" height="870" hidden decoding="async">
+  <img id="spr-rival-mulher-smash" src="img/spr/rival-mulher-smash.webp" alt="" width="1074" height="1068" hidden decoding="async">
+  <img id="spr-rival-mulher-dinkfh" src="img/spr/rival-mulher-dinkfh.webp" alt="" width="635" height="815" hidden decoding="async">
+  <img id="spr-rival-mulher-dinkbh" src="img/spr/rival-mulher-dinkbh.webp" alt="" width="680" height="815" hidden decoding="async">
+  <img id="spr-rival-mulher-serve" src="img/spr/rival-mulher-serve.webp" alt="" width="484" height="606" hidden decoding="async">
   <!--/SPRITES-->
   <button id="pauseBtn" data-i18n-aria="ui.pauseBtn" aria-label="Pausar">⏸</button>
 
@@ -392,28 +443,12 @@
         <div class="preview"><canvas id="player-preview"></canvas></div>
         <div class="player-opts">
           <div class="group">
-            <div class="label" data-i18n="ui.hair">Cabelo</div>
-            <div class="opts looks" data-look="style">
-              <button class="opt" data-val="curto" data-i18n="ui.hair.curto">Curto</button>
-              <button class="opt" data-val="rabo" data-i18n="ui.hair.rabo">Rabo de cavalo</button>
+            <div class="label" data-i18n="ui.athlete">Atleta</div>
+            <div class="opts looks" data-look="athlete">
+              <button class="opt" data-val="homem" data-i18n="ui.athlete.homem">Jogador</button>
+              <button class="opt" data-val="mulher" data-i18n="ui.athlete.mulher">Jogadora</button>
             </div>
-          </div>
-          <div class="group">
-            <div class="label" id="lbl-haircolor">Cor do cabelo</div>
-            <div class="opts looks" data-look="hair">
-              <button class="opt swatch" data-val="loiro" data-i18n-aria="ui.hair.loiro"><i></i></button>
-              <button class="opt swatch" data-val="castanho" data-i18n-aria="ui.hair.castanho"><i></i></button>
-              <button class="opt swatch" data-val="preto" data-i18n-aria="ui.hair.preto"><i></i></button>
-            </div>
-          </div>
-          <div class="group">
-            <div class="label" id="lbl-skin">Tom de pele</div>
-            <div class="opts looks" data-look="skin">
-              <button class="opt swatch" data-val="claro" data-i18n-aria="ui.skin.claro"><i></i></button>
-              <button class="opt swatch" data-val="dourado" data-i18n-aria="ui.skin.dourado"><i></i></button>
-              <button class="opt swatch" data-val="moreno" data-i18n-aria="ui.skin.moreno"><i></i></button>
-              <button class="opt swatch" data-val="escuro" data-i18n-aria="ui.skin.escuro"><i></i></button>
-            </div>
+            <div class="note" id="lbl-mate">Ela joga ao seu lado.</div>
           </div>
           <div class="group">
             <div class="label" id="lbl-shirt">Camisa</div>
@@ -422,13 +457,6 @@
               <button class="opt swatch" data-val="azul" data-i18n-aria="ui.shirt.azul"><i></i></button>
               <button class="opt swatch" data-val="verde" data-i18n-aria="ui.shirt.verde"><i></i></button>
               <button class="opt swatch" data-val="branco" data-i18n-aria="ui.shirt.branco"><i></i></button>
-            </div>
-          </div>
-          <div class="group">
-            <div class="label" data-i18n="ui.garment">Saia ou short</div>
-            <div class="opts looks" data-look="garment">
-              <button class="opt" data-val="saia" data-i18n="ui.garment.saia">Saia</button>
-              <button class="opt" data-val="short" data-i18n="ui.garment.short">Short</button>
             </div>
           </div>
           <div class="group">
@@ -442,8 +470,10 @@
           </div>
         </div>
       </div>
-      <button class="btn" id="btn-start" data-i18n="ui.start">COMEÇAR</button>
-      <button class="btn ghost" id="btn-player-back" data-i18n="ui.back">Voltar</button>
+      <div class="acts">
+        <button class="btn" id="btn-start" data-i18n="ui.start">COMEÇAR</button>
+        <button class="btn ghost" id="btn-player-back" data-i18n="ui.back">Voltar</button>
+      </div>
     </div>
   </section>
 
