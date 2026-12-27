@@ -7,9 +7,12 @@ var PB = (function () {
 
 PB.Audio = (function () {
   let ctx = null, master = null, muted = false;
-  // The recorded applause, decoded once per context. Until it is ready (or if
-  // the browser cannot decode MP3) the synthesised crowd stands in.
-  let applause = null, applauseTried = false;
+  // The recorded crowd, layer by layer (js/applause.js), decoded once per
+  // context. Until it is ready (or if the browser cannot decode MP3) the
+  // synthesised crowd stands in. Everything the stands say goes through one
+  // gain, so they can be hushed as one.
+  const crowd = {};
+  let crowdBus = null, lastNear = '', lastCheer = '';
   // the umpire's spoken calls, decoded once alongside the applause
   const calls = {};
   // music: decoded tracks, what is playing, and what was asked for before it
@@ -36,7 +39,7 @@ PB.Audio = (function () {
       }
     }
     unlock();
-    loadApplause();
+    loadCrowd();
     loadCalls();
     loadMusic();
   }
@@ -104,19 +107,128 @@ PB.Audio = (function () {
   }
   function musicPlaying() { return musicName; }
 
-  function loadApplause() {
-    if (applauseTried || !ctx || !PB.APPLAUSE_MP3) return;
-    applauseTried = true;
-    try {
-      const b64 = PB.APPLAUSE_MP3;
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      // Callback form: older Safari returns no promise from decodeAudioData.
-      ctx.decodeAudioData(bytes.buffer, buf => { applause = buf; }, () => { applause = null; });
-    } catch (e) { applause = null; }
+  function loadCrowd() {
+    if (!ctx || !PB.CROWD_MP3) return;
+    for (const name in PB.CROWD_MP3) {
+      if (crowd[name] !== undefined) continue;
+      crowd[name] = null;                       // claimed, so it decodes once
+      try {
+        const bin = atob(PB.CROWD_MP3[name]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        // Callback form: older Safari returns no promise from decodeAudioData.
+        ctx.decodeAudioData(bytes.buffer, buf => { crowd[name] = buf; }, () => { crowd[name] = null; });
+      } catch (e) { crowd[name] = null; }
+    }
   }
-  function hasApplause() { return !!applause; }
+  function hasApplause() { return !!crowd.dense; }
+
+  // ── the crowd ─────────────────────────────────────────────────────────────
+  // A stand answering a point is several sounds at once, and the reaction is
+  // mixed from them every time, so no two points sound the same:
+  //   near   a few people close by, whose claps can be told apart. They start
+  //          at once and are still clapping when the rest have stopped.
+  //   dense  the mass of the stand. It swells in under the umpire's call,
+  //          holds for longer the longer the rally was, and then crosses into
+  //          the last second of the recording, where that audience itself
+  //          stopped clapping: the ending is theirs, not a fade.
+  //   cheer  voices, only for a rally worth shouting about, and never the
+  //          same shout twice running.
+  // The end of the match gets all of it, over an ovation that takes eight
+  // seconds to die away.
+  const XFADE = 0.22;
+  const UP = new Float32Array(24), DOWN = new Float32Array(24);
+  for (let i = 0; i < 24; i++) { UP[i] = Math.sin(i / 23 * Math.PI / 2); DOWN[i] = Math.cos(i / 23 * Math.PI / 2); }
+  const scaled = (curve, k) => { const out = new Float32Array(curve.length); for (let i = 0; i < out.length; i++) out[i] = curve[i] * k; return out; };
+
+  function bus() {
+    if (!crowdBus) { crowdBus = ctx.createGain(); crowdBus.connect(master); }
+    return crowdBus;
+  }
+
+  // one stretch of one recording, under a gain that `shape` schedules
+  function layer(buf, when, offset, rate, shape, stopAt) {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    shape(g.gain);
+    src.connect(g); g.connect(bus());
+    src.start(when, Math.max(0, Math.min(offset, buf.duration - 0.05)));
+    if (stopAt) src.stop(stopAt);
+  }
+  const other = (a, b, last) => (last === a ? b : last === b ? a : Math.random() < 0.5 ? a : b);
+
+  function cheer(p, final, delay) {
+    const cue = PB.CROWD_CUE || { tail: 3.1, hold: {} };
+    const now = ctx.currentTime, t0 = now + 0.02;
+    // 0 for an ace or a fault, 1 for a rally of a dozen shots
+    const q = final ? 1 : Math.max(0, Math.min(1, (p - 0.45) / 0.55));
+    const rate = 0.97 + Math.random() * 0.07;
+    const swell = 0.16 + delay * 0.7;
+    // seconds from the first clap to the moment the stand starts to stop
+    const body = Math.max(swell + XFADE + 0.05, final ? 2.6 : 0.65 + 0.6 * q);
+    const gD = final ? 0.9 : 0.62 + 0.36 * q;
+    const tx = t0 + body;
+
+    const b = bus().gain;
+    b.cancelScheduledValues(now);
+    b.setTargetAtTime(1, now, 0.03);
+
+    const dense = crowd.dense;
+    const room = cue.tail - body * rate - 0.15;       // how far into the recording the body may start
+    if (room > 0.45) {
+      // the body, from anywhere in the recording, crossed into its own ending
+      const from = 0.4 + Math.random() * (room - 0.4);
+      layer(dense, t0, from, rate, g => {
+        g.setValueAtTime(0, t0);
+        g.linearRampToValueAtTime(gD, t0 + swell);
+        g.setValueCurveAtTime(scaled(DOWN, gD), tx - XFADE, XFADE);
+      }, tx + 0.05);
+      layer(dense, tx - XFADE, cue.tail - XFADE * rate, rate, g => {
+        g.setValueCurveAtTime(scaled(UP, gD), tx - XFADE, XFADE);
+      });
+    } else {
+      // too long a body for that: the recording, simply, up to its own ending
+      layer(dense, t0, cue.tail - body * rate, rate, g => {
+        g.setValueAtTime(0, t0);
+        g.linearRampToValueAtTime(gD, t0 + swell);
+      });
+    }
+
+    const nearName = other('near1', 'near2', lastNear);
+    if (crowd[nearName]) {
+      lastNear = nearName;
+      const hold = (cue.hold && cue.hold[nearName]) || 2;
+      const gN = final ? 0.9 : 0.65 + 0.3 * q;
+      layer(crowd[nearName], t0, Math.max(0.05, hold - (body + 0.35) * rate), rate, g => {
+        g.setValueAtTime(0, t0);
+        g.linearRampToValueAtTime(gN, t0 + 0.05);
+      });
+    }
+
+    if (final || q >= 0.55) {
+      const name = final ? 'cheer1' : other('cheer1', 'cheer2', lastCheer);
+      if (crowd[name]) {
+        lastCheer = name;
+        const gC = final ? 0.75 : 0.3 + 0.5 * (q - 0.55) / 0.45;
+        layer(crowd[name], t0, 0, 0.96 + Math.random() * 0.09, g => { g.setValueAtTime(gC, t0); });
+      }
+    }
+    if (final && crowd.ovation) layer(crowd.ovation, t0, 0, 1, g => { g.setValueAtTime(0.9, t0); });
+  }
+
+  // The next serve is struck: whatever the stands are still doing drops away,
+  // as a crowd does when play resumes, without being cut off.
+  function hush() {
+    if (!ctx || !crowdBus) return;
+    try {
+      const now = ctx.currentTime;
+      crowdBus.gain.cancelScheduledValues(now);
+      crowdBus.gain.setTargetAtTime(0.3, now, 0.25);
+    } catch (e) { /* ignore */ }
+  }
 
   function loadCalls() {
     if (!ctx || !PB.CALLS_MP3) return;
@@ -234,27 +346,8 @@ PB.Audio = (function () {
       g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
       src.connect(f); f.connect(g); g.connect(master);
       src.start();
-    } else if (kind === 'crowd' && applause) {
-      // The recorded applause. The next point can start 1.85 s after the last
-      // one ended (1.25 s pause plus the CPU's 0.6 s to serve), so a point gets
-      // at most 1.8 s of clapping, a little more the longer the rally, from a
-      // random start so two points in a row never sound identical. Only the
-      // end of the game gets a long ovation.
-      const now = ctx.currentTime;
-      const offset = final ? 0 : 0.25 + Math.random() * 0.8;
-      const dur = final ? 4.8 : 1.3 + p * 0.5;
-      const fade = final ? 0.8 : 0.4;
-      const peak = 0.55 + 0.45 * p;
-      const src = ctx.createBufferSource();
-      src.buffer = applause;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(peak, now + 0.12);
-      g.gain.setValueAtTime(peak, now + dur - fade);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-      src.connect(g); g.connect(master);
-      src.start(now, offset);
-      src.stop(now + dur + 0.05);
+    } else if (kind === 'crowd' && crowd.dense) {
+      cheer(p, final, delay);
     } else if (kind === 'crowd') {
       // Fallback while the recording is not decoded: a stand full of people at
       // the end of a point: a low roar and a brighter
@@ -305,6 +398,6 @@ PB.Audio = (function () {
   function setMuted(v) { muted = v; try { if (master) master.gain.value = v ? 0 : 0.7; } catch (e) { /* ignore */ } }
   function isMuted() { return muted; }
 
-  return { init, play, call, setMuted, isMuted, resume, unlock, state, hasApplause, hasCall,
+  return { init, play, call, hush, setMuted, isMuted, resume, unlock, state, hasApplause, hasCall,
            music: playMusic, stopMusic, musicPlaying, suspend };
 })();

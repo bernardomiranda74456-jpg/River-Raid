@@ -280,7 +280,10 @@
 
   function drain(m) {
     for (const e of m.events) {
-      if (e.type === 'hit') { PB.Audio.play('hit', (e.power || 30) / 60); buzz(6); }
+      if (e.type === 'hit') {
+        if (e.style === 'serve') PB.Audio.hush();            // play resumes: the stands settle
+        PB.Audio.play('hit', (e.power || 30) / 60); buzz(6);
+      }
       else if (e.type === 'bounce') PB.Audio.play('bounce', (e.impact || 8) / 20);
       else if (e.type === 'net') PB.Audio.play('net');
       else if (e.type === 'call') PB.Audio.call(e.call);     // match point, set point

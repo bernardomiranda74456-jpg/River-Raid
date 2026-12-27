@@ -113,8 +113,10 @@ Cerca de 500 torcedores sentados em sete fileiras, cada um com camisa e tom de
 pele próprios, respirando de leve entre os pontos. **A cada ponto eles
 comemoram**: levantam, pulam e erguem os braços numa *ola* que atravessa a
 arquibancada, mais forte quanto mais longo foi o rally, e mais longa ainda no
-fim da partida. O som acompanha — ruído de multidão que cresce e cai, com palmas
-espalhadas por cima.
+fim da partida. O som acompanha: palmas gravadas de plateia, mixadas em camadas a
+cada ponto (a massa da arquibancada, as palmas de quem está perto e, nos ralis
+longos, os gritos), mais fortes e mais longas quanto mais longo foi o rally, e
+que baixam quando o próximo saque sai. `tools/audio/crowd.py` monta as camadas.
 
 O estádio se ajusta à câmera por projeção inversa: o jogo calcula quanto de tela
 sobra acima do fundo da quadra e divide essa faixa entre alambrado e

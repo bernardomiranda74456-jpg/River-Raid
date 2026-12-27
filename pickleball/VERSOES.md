@@ -5,7 +5,7 @@ Cada versão implementada vira um arquivo único jogável com o número no nome,
 num lugar só, a constante `VERSION` em `build-single.js`: mudar ela renomeia o
 arquivo e carimba a tela. Cada versão também ganha uma tag no git.
 
-## App para iPhone (o jogo continua na v60)
+## App para iPhone (o jogo continua na v61)
 
 `PickleballForever.swiftpm` embala a página do jogo num app nativo: uma
 `WKWebView` em tela cheia, som liberado sem toque, sem rolagem nem zoom, tela
@@ -13,6 +13,45 @@ sempre acesa, ícone feito da logo. `build-single.js` passa a gravar a página
 também em `Sources/Resources/index.html`, então o app é sempre a build testada.
 O porte antigo em SpriteKit (`Pickleball.swiftpm`), parado desde o começo e
 nunca compilado, saiu. Como compilar e publicar: `COMO-PUBLICAR-NO-IPHONE.md`.
+
+## v61
+
+Palmas da torcida refeitas, para soarem como uma plateia de verdade.
+
+- **Por que a antiga soava artificial.** O jogo tocava 1,3 a 1,8 s do meio de
+  uma ovação longa, com entrada e saída feitas à mão, a partir de um arquivo
+  mono de 22 kHz a 48 kbps: um sopro de chiado sem começo nem fim, cortado em
+  0,2 s.
+- **A reação agora é mixada em camadas** (`js/audio.js`, `cheer`), a cada
+  ponto, a partir de gravações separadas (`js/applause.js`):
+  - `dense`: uma plateia grande aplaudindo, em estéreo, até o seu próprio fim.
+    O jogo toca um trecho sorteado do corpo e cruza para o último segundo da
+    gravação, onde aquela plateia parou de bater palma. O fim é dela, não um
+    fade.
+  - `near1` e `near2`: palmas soltas sobre um murmúrio, as pessoas sentadas
+    perto. Começam na hora e ainda batem quando o resto parou.
+  - `cheer1` e `cheer2`: gritos, só em rali de 7 golpes ou mais, e nunca o
+    mesmo duas vezes seguidas.
+  - `ovation`: gritos e palmas que levam oito segundos para morrer, no fim da
+    partida.
+- **O tamanho do rali manda.** Um ace recebe 0,65 s de corpo a 62% do volume;
+  um rali de 12 golpes, 1,25 s a 98%, com gritos. O trecho, a velocidade (97 a
+  104%) e a camada de perto mudam a cada ponto, então dois pontos não soam
+  iguais.
+- **Cabe na pausa entre pontos, como na v16.** O corpo das palmas termina até
+  1,8 s depois do ponto. O que sobra são palmas soltas 20 dB abaixo, e quando o
+  próximo saque sai a plateia inteira baixa (`PB.Audio.hush`).
+- **A plateia entra por baixo da voz do árbitro.** O atraso de 0,38 s que o
+  jogo pedia para as palmas nunca tinha sido aplicado. Agora as palmas de
+  perto começam na hora e a massa cresce em 0,43 s.
+- **Origem** (`tools/audio/crowd.py`, que corta, nivela e grava as camadas):
+  quatro gravações da biblioteca de efeitos do vidIQ e duas tomadas geradas no
+  ElevenLabs. As fontes estão em `tools/audio/src/`. Foram descartadas as
+  gravações da biblioteca em que as palmas batiam em compasso (autocorrelação
+  de 0,45 contra 0,17 da escolhida).
+- O arquivo do jogo passa de 8,4 MB para 8,7 MB.
+- 108 testes. Gravado no navegador a partir da build real: nenhuma amostra
+  acima de -1,5 dB.
 
 ## v60
 
