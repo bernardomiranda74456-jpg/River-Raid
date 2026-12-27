@@ -1,0 +1,15 @@
+{
+  "name": "magnatas-do-arquipelago",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Jogo de tabuleiro original de compra e troca de propriedades: um tablet é o tabuleiro e cada celular é a carteira.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

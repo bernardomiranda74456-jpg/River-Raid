@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#052532">
+  <title>Magnatas do Arquipélago — Tabuleiro</title>
+  <link rel="stylesheet" href="/css/board.css">
+</head>
+<body>
+  <div id="app">
+    <div id="board">
+      <div class="frame" id="frame">
+        <div class="center" id="center">
+          <svg class="deco" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width=".35" stroke-linecap="round">
+              <path d="M6 58 q3 -2 6 0 t6 0 t6 0"/><path d="M66 26 q3 -2 6 0 t6 0 t6 0"/><path d="M60 90 q3 -2 6 0 t6 0 t6 0"/><path d="M14 88 q3 -2 6 0 t6 0"/><path d="M78 56 q3 -2 6 0 t6 0"/>
+            </g>
+            <g>
+              <ellipse cx="86" cy="38" rx="9" ry="5" fill="#f3dfae"/><ellipse cx="86" cy="37" rx="6" ry="3" fill="#57b86f"/>
+              <ellipse cx="13" cy="80" rx="10" ry="5.5" fill="#f3dfae"/><ellipse cx="12" cy="79" rx="6.5" ry="3.2" fill="#57b86f"/><ellipse cx="18" cy="81" rx="2.5" ry="1.4" fill="#3d9c58"/>
+              <ellipse cx="90" cy="92" rx="7" ry="3.6" fill="#f3dfae"/><ellipse cx="90" cy="91.4" rx="4" ry="1.9" fill="#57b86f"/>
+            </g>
+          </svg>
+          <div class="title"><small>MAGNATAS DO</small><b>ARQUIPÉLAGO</b></div>
+          <div class="deck mare"><div><span>🌊</span>MARÉ</div></div>
+          <div class="deck correio"><div><span>✉️</span>CORREIO</div></div>
+          <div class="tray" id="tray"></div>
+          <div class="banner"><div id="turn"></div><div class="msg" id="msg"></div></div>
+          <div class="overlay" id="ov-lobby" hidden></div>
+          <div class="overlay" id="ov-auction" hidden></div>
+          <div class="overlay" id="ov-card" hidden></div>
+          <div class="overlay" id="ov-win" hidden></div>
+          <div class="overlay deedpop" id="ov-deed" hidden></div>
+        </div>
+      </div>
+      <div id="tokens"></div>
+    </div>
+    <aside id="side">
+      <div class="head"><span class="room" id="room"></span><span class="net" id="net">conectando…</span></div>
+      <div id="players"></div>
+      <div class="bankbar" id="bank"></div>
+      <div id="log"></div>
+    </aside>
+  </div>
+  <script src="/vendor/qrcode.js"></script>
+  <script type="module" src="/js/board.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#052532">
+  <title>Magnatas do Arquipélago</title>
+  <link rel="stylesheet" href="/css/wallet.css">
+  <style>
+    #app { min-height: 100dvh; justify-content: center; padding-bottom: 40px; gap: 18px; }
+    .logo { text-align: center; line-height: .95; margin-bottom: 6px; }
+    .logo span { font-size: 64px; display: block; margin-bottom: 10px; }
+    .logo small { display: block; font-weight: 800; letter-spacing: .45em; font-size: 14px; color: #d4f7fb; margin-left: .45em; }
+    .logo b { display: block; font-size: clamp(40px, 12vw, 58px); font-weight: 900; color: #f4b83a; text-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+    .code { text-align: center; text-transform: uppercase; letter-spacing: .4em; font-size: 26px; }
+  </style>
+</head>
+<body>
+  <div id="toast"></div>
+  <main id="app">
+    <div class="logo"><span>🏝️</span><small>MAGNATAS DO</small><b>ARQUIPÉLAGO</b></div>
+    <p class="lead" style="text-align:center">Um tablet vira o tabuleiro. Cada celular vira uma carteira.</p>
+    <div class="box">
+      <h2>No tablet</h2>
+      <button class="btn big gold" id="create">Criar tabuleiro</button>
+      <a class="btn ghost" id="resume" hidden></a>
+    </div>
+    <div class="box">
+      <h2>No celular</h2>
+      <input class="field code" id="code" maxlength="4" placeholder="SALA" autocomplete="off" autocapitalize="characters">
+      <button class="btn big" id="join">Entrar como jogador</button>
+    </div>
+  </main>
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); };
+    const exists = async (c) => { try { return (await fetch(`/api/rooms/${c}/info`)).ok; } catch { return false; } };
+    if (new URLSearchParams(location.search).get('erro')) toast('Sala não encontrada. Confira o código no tabuleiro.');
+    const last = localStorage.getItem('arq-board');
+    if (last && await exists(last)) { const a = $('#resume'); a.hidden = false; a.href = `/tabuleiro?sala=${last}`; a.textContent = `Voltar ao tabuleiro da sala ${last}`; }
+    $('#create').onclick = async () => {
+      $('#create').disabled = true;
+      try {
+        const r = await fetch('/api/rooms', { method: 'POST' });
+        if (!r.ok) throw 0;
+        location.href = `/tabuleiro?sala=${(await r.json()).code}`;
+      } catch { toast('Não foi possível criar a sala. Tente de novo.'); $('#create').disabled = false; }
+    };
+    const go = async () => {
+      const c = $('#code').value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (c.length !== 4) return toast('O código da sala tem 4 letras.');
+      if (!(await exists(c))) return toast('Sala não encontrada. Confira o código no tabuleiro.');
+      location.href = `/carteira?sala=${c}`;
+    };
+    $('#join').onclick = go;
+    $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  </script>
+</body>
+</html>
