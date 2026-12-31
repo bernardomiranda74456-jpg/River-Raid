@@ -50,3 +50,7 @@ Se um celular ou o tablet cair, basta reabrir a página: a partida fica guardada
 ## Imagens
 
 `public/img/rio/` tem o cenário central (`centro.webp`) e uma ilustração por lote (número da casa em `SPACES`), geradas por IA no vidIQ para este jogo.
+
+## No ar
+
+https://magnatas-do-arquipelago.thrny62vbf-676.workers.dev (publicado pelo Cloudflare a cada envio para a branch de produção).
