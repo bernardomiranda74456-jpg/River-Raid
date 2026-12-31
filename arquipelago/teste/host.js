@@ -6,7 +6,7 @@ import { PLAYER_STYLES } from '../public/shared/data.js';
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NAMES = ['Ana', 'Beto', 'Caio', 'Duda', 'Edu', 'Fabi'];
-let map = 'rio', count = 3, S = null, active = null, lastActor = null;
+let map = 'rio', count = 3, S = null, active = null, waiting = '';
 const socks = new Set(), hosts = {};
 
 // ---------- servidor local ----------
@@ -92,10 +92,10 @@ function reveal() {
 }
 function follow() {
   const who = S.players.filter((p) => wants(p.id)).map((p) => p.id);
-  // troca de carteira só quando muda quem deve agir, para não atrapalhar quem está olhando outra
-  const actor = who.includes(lastActor) ? lastActor : who[0];
-  if (actor && actor !== lastActor) { lastActor = actor; if (!who.includes(active)) show(actor); }
-  if (!who.length) lastActor = null;
+  // troca de carteira só quando muda quem pode agir, para não atrapalhar quem está olhando outra
+  const now = who.join();
+  if (now !== waiting && who.length && !who.includes(active)) show(who[0]);
+  waiting = now;
   reveal();
   tabs();
 }
