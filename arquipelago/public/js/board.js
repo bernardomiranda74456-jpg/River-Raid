@@ -1,5 +1,5 @@
 // Tela do tabuleiro (tablet): só mostra o jogo; todas as ações vêm dos celulares.
-import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, owned, netWorth, T, SPACES, GROUPS, RULES, money } from './common.js';
+import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, artURL, hasArt, owned, netWorth, T, SPACES, GROUPS, RULES, money } from './common.js';
 import { N, JAIL, isBuyable } from '../shared/data.js';
 
 const code = roomCode();
@@ -25,8 +25,12 @@ function applyTheme() {
   document.body.classList.add('map-' + T.id);
   document.title = `${T.game} — Tabuleiro`;
   $('.title').innerHTML = `<small>${T.title[0]}</small><b>${T.title[1]}</b>`;
+  if (T.art) $('#center').style.backgroundImage = `url(${artURL('centro')})`;
   for (const d of ['mare', 'correio']) $('.deck.' + d).innerHTML = `<div><span>${T.decks[d][1]}</span>${T.decks[d][0].toUpperCase()}</div>`;
 }
+
+// altura do recorte nas casas laterais, que mostram só uma faixa da ilustração
+const ART_Y = { 13: 30, 14: 38, 17: 60, 28: 62, 30: 22, 31: 22, 32: 30, 34: 38, 35: 22 };
 
 function buildBoard() {
   applyTheme();
@@ -36,9 +40,12 @@ function buildBoard() {
     el.className = `tile ${side} t-${sp.type} ${sp.deck || ''} ${side === 'corner' ? 'c-' + sp.type : ''}`;
     el.style.gridRow = r; el.style.gridColumn = c;
     if (sp.type === 'prop') el.style.setProperty('--g', GROUPS[sp.group].color);
+    const art = hasArt(i), at = side === 'left' || side === 'right' ? ART_Y[i] ?? 45 : 50;
+    if (art) el.classList.add('has-art');
     const sub = sp.type === 'start' ? `Receba ${money(RULES.salary)}` : T.subs[sp.type] ? T.subs[sp.type] : sp.type === 'tax' ? `Pague ${money(sp.amount)}` : sp.price ? money(sp.price) : '';
-    el.innerHTML = (sp.type === 'prop' ? '<div class="band"></div>' : '')
-      + `<div class="body">${sp.icon ? `<div class="ic">${sp.icon}</div>` : ''}<div class="nm">${esc(sp.name)}</div>${sub ? `<div class="pr">${sub}</div>` : ''}</div><div class="own"></div>`;
+    el.innerHTML = (art ? `<div class="art" style="background-image:url(${artURL(i)});background-position:50% ${at}%"></div>` : '')
+      + (sp.type === 'prop' ? '<div class="band"></div>' : '')
+      + `<div class="body">${sp.icon && !art ? `<div class="ic">${sp.icon}</div>` : ''}<div class="nm">${esc(sp.name)}</div>${sub ? `<div class="pr">${sub}</div>` : ''}</div><div class="own"></div>`;
     if (isBuyable(sp)) el.addEventListener('click', () => showDeed(i));
     frame.appendChild(el);
     tiles.push(el);
@@ -120,7 +127,7 @@ function render() {
     const o = pr.owner && s.players.find((p) => p.id === pr.owner);
     el.classList.toggle('owned', !!o); el.classList.toggle('mort', !!pr.mort);
     if (o) el.style.setProperty('--o', styleOf(o).color); else el.style.removeProperty('--o');
-    if (sp.type === 'prop') el.firstElementChild.innerHTML = pr.level === 5 ? '<i class="resort"></i>' : '<i class="kiosk"></i>'.repeat(pr.level);
+    if (sp.type === 'prop') $('.band', el).innerHTML = pr.level === 5 ? '<i class="resort"></i>' : '<i class="kiosk"></i>'.repeat(pr.level);
   });
   tiles.forEach((el, i) => el.classList.toggle('here', s.phase === 'playing' && !busy && (shown[s.turn.pid] ?? -1) === i));
 
@@ -172,7 +179,7 @@ function renderAuction() {
   ov.hidden = !au || busy;
   if (ov.hidden) return;
   const hi = au.high && S.players.find((p) => p.id === au.high);
-  ov.innerHTML = `<div class="panel auction"><h3>LEILÃO</h3><div class="lot">${SPACES[au.idx].icon || ''} ${esc(SPACES[au.idx].name)}</div>
+  ov.innerHTML = `<div class="panel auction">${hasArt(au.idx) ? `<div class="lot-art" style="background-image:url(${artURL(au.idx)})"></div>` : ''}<h3>LEILÃO</h3><div class="lot">${(!hasArt(au.idx) && SPACES[au.idx].icon) || ''} ${esc(SPACES[au.idx].name)}</div>
     <div class="bid">${au.high ? money(au.amount) : 'sem lances'}</div>
     <div class="by">${hi ? `maior lance: <span style="color:${styleOf(hi).color}">${esc(hi.name)}</span>` : `preço de tabela ${money(SPACES[au.idx].price)}`}</div>
     <div class="in">${S.players.filter((p) => !p.bankrupt).map((p) => `<span class="chip ${au.active.includes(p.id) ? '' : 'outb'}" style="--pc:${styleOf(p).color}"><em>${styleOf(p).token}</em>${esc(p.name)}</span>`).join('')}</div></div>`;

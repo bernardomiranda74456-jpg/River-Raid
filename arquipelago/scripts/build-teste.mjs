@@ -1,15 +1,17 @@
 // Gera ../magnatas-teste.html: o jogo inteiro em um único arquivo, para testar em um só aparelho.
 import { build } from 'esbuild';
-import { readFileSync as read, writeFileSync as write } from 'node:fs';
+import { readdirSync, readFileSync as read, writeFileSync as write } from 'node:fs';
 
 const js = async (f) => (await build({ entryPoints: [f], bundle: true, minify: true, format: 'iife', write: false, target: 'safari16.4', charset: 'utf8' })).outputFiles[0].text;
 const body = (f) => read(f, 'utf8').match(/<body>([\s\S]*)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, '');
 const walletCss = read('public/css/wallet.css', 'utf8').replace(':root {', ':host {').replace(/^html \{.*\}$/m, '')
   .replace(/^body \{ min-height: 100dvh;/m, '.page { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;').replace('background-attachment: fixed;', '')
-  + '@media (orientation: portrait) { .act .deed tr:nth-child(n + 2), .act .deed-owner, .act .dice:has(+ .deed) { display: none; } .act { padding: 12px; gap: 9px; } .act .deed-head, .act .deed-body { padding: 8px 12px; } .act .deed ~ .btn { padding: 12px; font-size: 17px; border-radius: 14px; } #app { padding-top: 10px; } nav { padding: 4px 8px; } nav button { padding: 5px 2px; } }';
+  + '@media (orientation: portrait) { .act .deed tr:nth-child(n + 2), .act .deed-owner, .act .deed-art, .act .dice:has(+ .deed) { display: none; } .act { padding: 12px; gap: 9px; } .act .deed-head, .act .deed-body { padding: 8px 12px; } .act .deed ~ .btn { padding: 12px; font-size: 17px; border-radius: 14px; } #app { padding-top: 10px; } nav { padding: 4px 8px; } nav button { padding: 5px 2px; } }';
 if (/^(html|body|:root)\b/m.test(walletCss)) throw new Error('Há regras globais na carteira que não foram isoladas.');
 const args = 'document,location,localStorage,WebSocket,fetch,window,confirm';
-const script = `const WALLET_CSS=${JSON.stringify(walletCss)},WALLET_HTML=${JSON.stringify(body('public/carteira.html'))};
+const art = Object.fromEntries(readdirSync('public/img/rio').map((f) => [f.replace('.webp', ''), `data:image/webp;base64,${read('public/img/rio/' + f, 'base64')}`]));
+const script = `const ART_DATA=${JSON.stringify(art)};
+const WALLET_CSS=${JSON.stringify(walletCss)},WALLET_HTML=${JSON.stringify(body('public/carteira.html'))};
 function runWallet(${args}){${await js('public/js/wallet.js')}}
 function runBoard(${args}){${await js('public/js/board.js')}}
 ${await js('teste/host.js')}`.replace(/<\/script/gi, '<\\/script');

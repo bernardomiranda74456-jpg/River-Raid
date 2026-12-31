@@ -32,6 +32,10 @@ export async function openRoom(code) {
   } catch { return false; }
 }
 
+/** Ilustração de uma casa (ou do 'centro'); a versão de um arquivo só traz as imagens embutidas. */
+export const artURL = (k) => (typeof ART_DATA === 'undefined' ? `/img/${T.id}/${k}.webp` : ART_DATA[k]);
+export const hasArt = (i) => T.art && !!SPACES[i].price;
+
 const LEVELS = ['Terreno', '1 quiosque', '2 quiosques', '3 quiosques', '4 quiosques', 'Resort'];
 
 /** Escritura de uma casa do tabuleiro, com a tabela de aluguéis. */
@@ -50,9 +54,10 @@ export function deedHTML(idx, s) {
     rows = `<tr><td>1 ${T.util[0]}</td><td>${RULES.utilMult[0]}× os dados</td></tr><tr><td>2 ${T.util[1]}</td><td>${RULES.utilMult[1]}× os dados</td></tr>`;
   }
   return `<div class="deed">
+    ${hasArt(idx) ? `<div class="deed-art" style="background-image:url(${artURL(idx)})"></div>` : ''}
     <div class="deed-head" style="background:${color}">
       <small>${sp.type === 'prop' ? 'Grupo ' + GROUPS[sp.group].name : sp.type === 'port' ? T.port[0] : T.util[0]}</small>
-      <b>${sp.icon ? sp.icon + ' ' : ''}${esc(sp.name)}</b>
+      <b>${sp.icon && !hasArt(idx) ? sp.icon + ' ' : ''}${esc(sp.name)}</b>
     </div>
     <div class="deed-body">
       <div class="deed-price">Preço <b>${money(sp.price)}</b> · Hipoteca <b>${money(sp.price / 2)}</b></div>

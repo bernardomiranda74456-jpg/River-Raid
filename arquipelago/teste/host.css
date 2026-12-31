@@ -27,3 +27,5 @@ body { height: 100dvh; }
   #pocket { padding: 0 10px 8px; } #stage #app { padding: 6px; } #stage #board { width: min(100cqw - 12px, 100cqh - 12px); }
   #tabs { flex-wrap: nowrap; overflow-x: auto; padding: 5px 2px 2px; } #tabs button { flex: 1 0 auto; }
 }
+#setup { background-size: cover; background-position: center; } #setup h1 { text-shadow: 0 3px 0 rgba(0, 0, 0, .45); } #setup p, #setup h2 { text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+.opts button { background: rgba(5, 37, 50, .7); }

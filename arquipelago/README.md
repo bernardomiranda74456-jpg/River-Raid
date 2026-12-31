@@ -46,3 +46,7 @@ Se um celular ou o tablet cair, basta reabrir a página: a partida fica guardada
 
 - `src/engine.js`: regras · `src/worker.js`: servidor e salas · `public/shared/`: tabuleiro, mapas (`themes.js`), cartas e aluguel · `public/`: telas
 - `public/vendor/qrcode.js`: QR Code Generator, © Kazuhiko Arase, licença MIT
+
+## Imagens
+
+`public/img/rio/` tem o cenário central (`centro.webp`) e uma ilustração por lote (número da casa em `SPACES`), geradas por IA no vidIQ para este jogo.

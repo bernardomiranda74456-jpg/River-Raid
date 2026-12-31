@@ -9,7 +9,7 @@ export const THEMES = {
   arquipelago: {
     ...base,
     terms: {
-      id: 'arquipelago', label: 'Arquipélago', title: ['MAGNATAS DO', 'ARQUIPÉLAGO'], game: 'Magnatas do Arquipélago', bank: 'Banco do Arquipélago', emoji: '🏝️',
+      id: 'arquipelago', art: false, label: 'Arquipélago', title: ['MAGNATAS DO', 'ARQUIPÉLAGO'], game: 'Magnatas do Arquipélago', bank: 'Banco do Arquipélago', emoji: '🏝️',
       passStart: 'pelo Cais', inJail: 'na Ilha Deserta', ofJail: 'da Ilha Deserta', toJail: 'para a Ilha Deserta', stuck: 'ilhado', stuckIcon: '🏝️',
       pass: 'bote salva-vidas', passes: 'botes salva-vidas', passIcon: '🛟',
       port: ['porto', 'portos'], util: ['usina', 'usinas'],
@@ -27,7 +27,7 @@ export const THEMES = {
     icons: { 0: '🚉', 2: '🛍️', 5: '🚌', 7: '⛱️', 9: '🚲', 11: '🥁', 14: '🛳️', 16: '🛍️', 18: '🌳', 21: '⛱️', 23: '🛩️', 26: '🏟️', 27: '⛴️', 31: '✈️', 33: '🚧' },
     groups: ['Subúrbio', 'Grande Tijuca', 'Centro', 'Floresta', 'Baía', 'Zona Oeste', 'Orla da Zona Sul'],
     terms: {
-      id: 'rio', label: 'Rio de Janeiro', title: ['MAGNATAS DO', 'RIO'], game: 'Magnatas do Rio', bank: 'Banco Carioca', emoji: '🌅',
+      id: 'rio', art: true, label: 'Rio de Janeiro', title: ['MAGNATAS DO', 'RIO'], game: 'Magnatas do Rio', bank: 'Banco Carioca', emoji: '🌅',
       passStart: 'pela Central do Brasil', inJail: 'em Paquetá', ofJail: 'de Paquetá', toJail: 'para Paquetá', stuck: 'em Paquetá', stuckIcon: '🚲',
       pass: 'bilhete da barca', passes: 'bilhetes da barca', passIcon: '🎫',
       port: ['terminal', 'terminais'], util: ['arena', 'arenas'],

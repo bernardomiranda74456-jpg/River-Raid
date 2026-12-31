@@ -101,6 +101,7 @@ function follow() {
 }
 
 // ---------- início ----------
+$('#setup').style.backgroundImage = `linear-gradient(rgba(5, 37, 50, .3), rgba(5, 37, 50, .85) 62%), url(${ART_DATA.centro})`;
 function setup() {
   $('#maps').innerHTML = ['rio', 'arquipelago'].map((id) => `<button data-map="${id}" class="${map === id ? 'on' : ''}">${THEMES[id].terms.emoji} ${THEMES[id].terms.label}</button>`).join('');
   $('#counts').innerHTML = [2, 3, 4, 5, 6].map((n) => `<button data-n="${n}" class="${count === n ? 'on' : ''}">${n}</button>`).join('');
