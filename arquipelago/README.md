@@ -17,6 +17,10 @@ Há dois mapas com as mesmas regras e preços: **Rio de Janeiro** (só lugares d
    - **Comando de deploy:** `npx wrangler deploy`
 4. Publique e abra o endereço `https://magnatas-do-arquipelago.<sua-conta>.workers.dev`.
 
+## Testar sem publicar
+
+Abra `magnatas-teste.html` (na raiz do repositório) no navegador: tabuleiro e carteiras ficam no mesmo aparelho. É gerado por `npm run build:teste`.
+
 ## Jogar
 
 1. No tablet, abra o endereço e escolha o mapa.

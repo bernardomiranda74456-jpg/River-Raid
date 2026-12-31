@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "build:teste": "node scripts/build-teste.mjs",
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {

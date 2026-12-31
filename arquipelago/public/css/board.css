@@ -174,7 +174,7 @@ body {
 .deed-body { padding: .9em 1.1em 1.1em; }
 .deed-price { font-size: .82em; color: #58707a; font-weight: 600; margin-bottom: .6em; }
 .deed table { width: 100%; border-collapse: collapse; font-size: .88em; font-weight: 700; }
-.deed td { padding: .26em .5em; text-align: left; } .deed td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.deed td { padding: .26em .5em; text-align: left; } .deed td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deed tr.on td { background: #ffe9a8; } .deed tr.on td:first-child { border-radius: .5em 0 0 .5em; } .deed tr.on td:last-child { border-radius: 0 .5em .5em 0; }
 .deed tr.sub td { color: #6c7f86; font-weight: 600; font-size: .92em; }
 .deed-owner { margin-top: .8em; font-size: .86em; font-weight: 800; display: flex; gap: .45em; align-items: center; justify-content: center; }

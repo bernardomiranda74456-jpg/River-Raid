@@ -95,7 +95,7 @@ nav button em { position: absolute; top: 2px; right: 18%; min-width: 18px; heigh
 .deed-head b { display: block; font-size: 1.25em; font-weight: 900; line-height: 1.1; }
 .deed-body { padding: .8em 1em 1em; } .deed-price { font-size: .82em; color: #58707a; font-weight: 600; margin-bottom: .5em; }
 .deed table { width: 100%; border-collapse: collapse; font-size: .9em; font-weight: 700; }
-.deed td { padding: .24em .5em; text-align: left; } .deed td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.deed td { padding: .24em .5em; text-align: left; } .deed td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deed tr.on td { background: #ffe9a8; } .deed tr.sub td { color: #6c7f86; font-weight: 600; font-size: .92em; }
 .deed-owner { margin-top: .7em; font-size: .86em; font-weight: 800; display: flex; gap: .45em; align-items: center; justify-content: center; }
 .deed-owner i { width: .9em; height: .9em; border-radius: 50%; display: inline-block; }
