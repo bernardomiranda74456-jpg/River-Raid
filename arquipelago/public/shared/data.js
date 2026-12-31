@@ -14,6 +14,9 @@ export const RULES = {
   rentMult: [1, 4, 11, 28, 36, 45], // terreno, 1-4 quiosques, resort
 };
 
+/** Tempo (ms) da janela que explica cada jogada; a carteira espera o mesmo tempo. */
+export const noticeMs = (kind) => (kind === 'rent' ? 4800 : kind === 'tax' || kind === 'mort' ? 3600 : 2400);
+
 export const PLAYER_STYLES = [
   { color: '#e5484d', name: 'Vermelho', token: '⛵' },
   { color: '#3b82f6', name: 'Azul', token: '🐬' },

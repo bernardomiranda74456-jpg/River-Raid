@@ -36,6 +36,31 @@ export async function openRoom(code) {
 export const artURL = (k) => (typeof ART_DATA === 'undefined' ? `/img/${T.id}/${k}.webp` : ART_DATA[k]);
 export const hasArt = (i) => T.art && !!SPACES[i].price;
 
+/** Conteúdo da janela que explica uma jogada. `me` muda o texto na carteira de quem paga ou recebe. */
+export function noticeHTML(f, s, me = null) {
+  const sp = SPACES[f.idx], who = s.players.find((p) => p.id === f.pid), to = f.to && s.players.find((p) => p.id === f.to);
+  const n = (p) => `<b style="color:color-mix(in srgb, ${styleOf(p).color} 80%, #000)">${esc(p.name)}</b>`;
+  const chip = (p) => `<span class="nt-who" style="--pc:${styleOf(p).color}"><em>${styleOf(p).token}</em>${esc(p.name)}</span>`;
+  let title, big = '', text = '';
+  if (f.kind === 'rent') {
+    title = me === f.to ? 'Você recebe aluguel' : me === f.pid ? 'Você paga aluguel' : 'Aluguel';
+    big = `<div class="nt-flow">${chip(who)}<div class="nt-amt">${money(f.amount)}<i>➜</i></div>${chip(to)}</div>`;
+    text = `${n(who)} parou em <b>${esc(sp.name)}</b>, que é de ${n(to)}. ${f.why}`;
+    if (f.short) text += ` <strong>Faltam ${money(f.short)}: é preciso vender ou hipotecar para pagar.</strong>`;
+  } else if (f.kind === 'tax') {
+    title = 'Imposto'; big = `<div class="nt-flow">${chip(who)}<div class="nt-amt">${money(f.amount)}<i>➜</i></div><span class="nt-who bank"><em>🏦</em>Banco</span></div>`;
+    text = `${n(who)} parou em <b>${esc(sp.name)}</b> e paga ao banco.`;
+    if (f.short) text += ` <strong>Faltam ${money(f.short)}: é preciso vender ou hipotecar para pagar.</strong>`;
+  } else if (f.kind === 'mort') { title = 'Hipotecada: não paga'; text = `${n(who)} parou em <b>${esc(sp.name)}</b>, de ${n(to)}. Propriedade hipotecada não cobra aluguel.`;
+  } else if (f.kind === 'own') { title = 'Está em casa'; text = `<b>${esc(sp.name)}</b> já é de ${n(who)}. Não paga nada.`;
+  } else if (f.kind === 'free') { title = 'Sem dono'; text = `${n(who)} parou em <b>${esc(sp.name)}</b> e não paga aluguel. Pode comprar por <b>${money(sp.price)}</b>; se não quiser, vai a leilão entre todos.`;
+  } else if (f.kind === 'gojail') { title = `Direto ${T.toJail}`; text = `${n(who)} parou em <b>${esc(sp.name)}</b>: vai ${T.toJail} sem receber o salário.`;
+  } else if (f.kind === 'jail') { title = 'Só de visita'; text = `${n(who)} parou em <b>${esc(sp.name)}</b>, mas não está preso. Não paga nada.`;
+  } else if (f.kind === 'start') { title = 'Ponto de partida'; text = `${n(who)} parou em <b>${esc(sp.name)}</b> e recebeu o salário de <b>${money(RULES.salary)}</b>.`;
+  } else { title = 'Descanso'; text = `${n(who)} parou em <b>${esc(sp.name)}</b>. Não paga e não recebe nada.`; }
+  return `<div class="notice k-${f.kind}">${hasArt(f.idx) ? `<div class="nt-art" style="background-image:url(${artURL(f.idx)})"></div>` : ''}<h3>${title}</h3>${big}<p>${text}</p></div>`;
+}
+
 const LEVELS = ['Terreno', '1 quiosque', '2 quiosques', '3 quiosques', '4 quiosques', 'Resort'];
 
 /** Escritura de uma casa do tabuleiro, com a tabela de aluguéis. */

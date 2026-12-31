@@ -222,3 +222,27 @@ test('partidas aleatórias inteiras nunca quebram as invariantes', () => {
     }
   }
 });
+
+test('toda parada gera a janela que explica a jogada, e a de aluguel bate com a cobrança', () => {
+  let rents = 0;
+  for (let n = 0; n < 40; n++) {
+    const s = newGame('TEST', 'rio');
+    for (const name of ['A', 'B', 'C']) act(s, null, { a: 'join', name });
+    act(s, s.hostId, { a: 'start' });
+    for (let k = 0; k < 200 && s.phase === 'playing'; k++) {
+      const t = s.turn;
+      if (t.stage === 'auction') { act(s, s.auction.active.find((x) => x !== s.auction.high), { a: 'pass' }); continue; }
+      if (t.stage === 'debt') { act(s, s.debts[0].pid, { a: 'bankrupt' }); continue; }
+      if (t.stage === 'buy') { if (!act(s, t.pid, { a: 'buy' }).ok) act(s, t.pid, { a: 'auction' }); continue; }
+      const r = act(s, t.pid, { a: t.stage === 'roll' ? 'roll' : 'endTurn' });
+      const moved = r.ok && r.fx.some((f) => f.t === 'move'), notice = r.ok && r.fx.find((f) => f.t === 'notice');
+      if (moved) assert.ok(notice || r.fx.some((f) => f.t === 'card'));
+      if (notice && notice.kind === 'rent' && !notice.short) {
+        rents++;
+        assert.ok(notice.why);
+        assert.ok(r.fx.some((f) => f.t === 'pay' && f.from === notice.pid && f.to === notice.to && f.amount === notice.amount));
+      }
+    }
+  }
+  assert.ok(rents > 100);
+});

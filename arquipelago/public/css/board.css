@@ -265,3 +265,14 @@ body {
 .map-rio .tray { top: 57%; } .map-rio .banner { top: 67%; }
 .map-rio .deck { top: auto; bottom: 8.5%; width: 12cqw; height: 7.6cqw; font-size: 1.5cqw; }
 .map-rio .deck.mare { left: 25%; transform: rotate(-7deg); } .map-rio .deck.correio { right: 25%; transform: rotate(7deg); }
+/* janela que explica a jogada */
+.notice { width: min(100%, 50cqw); background: #fffaf0; color: #14323d; border-radius: 2cqw; overflow: hidden; text-align: center; padding: 0 2.4cqw 2.2cqw; display: flex; flex-direction: column; gap: 1.3cqw; box-shadow: 0 2cqw 5cqw rgba(0, 0, 0, .55); border-top: .9cqw solid #1392a6; }
+.notice.k-rent, .notice.k-tax { border-top-color: #d8342a; } .notice.k-free { border-top-color: #1d9d63; } .notice.k-gojail { border-top-color: #5b3fa6; }
+.nt-art { height: 13cqw; margin: 0 -2.4cqw; background-size: cover; background-position: center 45%; }
+.notice h3 { font-size: 3.3cqw; font-weight: 900; line-height: 1.1; margin-top: 1.6cqw; } .nt-art + h3 { margin-top: 0; }
+.notice p { font-size: 2.05cqw; font-weight: 600; line-height: 1.32; text-wrap: balance; } .notice p strong { display: block; color: #b3261e; margin-top: .6cqw; }
+.nt-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1cqw; }
+.nt-who { font-size: 1.8cqw; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-who em { font-style: normal; display: grid; place-items: center; width: 5.4cqw; height: 5.4cqw; margin: 0 auto .4cqw; border-radius: 50%; font-size: 3.2cqw; background: var(--pc, #dbe5e8); }
+.nt-amt { font-size: 4.2cqw; font-weight: 900; line-height: 1; color: #b3261e; white-space: nowrap; font-variant-numeric: tabular-nums; } .nt-amt i { display: block; font-style: normal; font-size: 3.4cqw; }
+#ov-notice { padding: 2cqw; z-index: 22; }

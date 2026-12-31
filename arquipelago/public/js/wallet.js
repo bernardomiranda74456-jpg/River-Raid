@@ -1,6 +1,7 @@
 // Carteira (celular de cada jogador): saldo, ações do turno, terrenos, trocas e banco.
-import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, owned, netWorth, T, SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx } from './common.js';
+import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, noticeHTML, owned, netWorth, T, SPACES, GROUPS, RULES, PLAYER_STYLES, money, groupIdx } from './common.js';
 import { rentPreview } from './rent.js';
+import { noticeMs } from '../shared/data.js';
 
 const code = roomCode();
 // Jogador sem celular: a carteira abre dentro do tabuleiro (iPad), com identidade própria por lugar.
@@ -18,6 +19,14 @@ const net = { send: () => false };
 const send = (a, extra = {}) => { if (!net.send({ a, ...extra })) toast('Sem conexão. Tentando reconectar…'); };
 let toastTimer;
 function toast(t) { toastEl.textContent = t; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200); }
+
+let popTimer;
+function popup(f) {
+  const el = $('#pop');
+  el.innerHTML = noticeHTML(f, S, me).replace(/<\/div>$/, '<button class="btn gold" data-a="popOk">Entendi</button></div>');
+  el.hidden = false;
+  clearTimeout(popTimer); popTimer = setTimeout(() => { el.hidden = true; }, 12000);
+}
 
 const P = (id) => S.players.find((p) => p.id === id);
 const colorOf = (i) => (SPACES[i].type === 'prop' ? GROUPS[SPACES[i].group].color : SPACES[i].type === 'port' ? '#6d8891' : '#e0b21c');
@@ -230,6 +239,7 @@ function report() {
 
 const num = (v) => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
 const HANDLERS = {
+  popOk: () => { clearTimeout(popTimer); $('#pop').hidden = true; },
   tab: (v) => { ui.tab = v; ui.open = null; window.scrollTo(0, 0); },
   pickStyle: (v) => { ui.style = +v; },
   join: () => { const name = ui.name.trim(); if (!name) return toast('Digite um nome.'); if (!seat) localStorage.setItem('arq-name', name); send('join', { name, style: ui.style }); },
@@ -295,10 +305,13 @@ async function main() {
         if (S && m.board && m.fx.some((f) => f.t === 'dice')) {
           ui.rolling = true; render();
           const steps = m.fx.reduce((n, f) => n + (f.t === 'move' ? Math.abs(f.steps) : 0), 0);
-          await sleep(1800 + steps * 190 + m.fx.filter((f) => f.t === 'card').length * 4000);
+          await sleep(1800 + steps * 190 + m.fx.reduce((n, f) => n + (f.t === 'card' ? 4000 : f.t === 'notice' ? noticeMs(f.kind) : 0), 0));
           ui.rolling = false;
         }
         S = m.s; online = m.online; render();
+        // no iPad a janela já aparece no tabuleiro ao lado
+        const f = !seat && m.fx.find((x) => x.t === 'notice' && ['rent', 'tax', 'mort'].includes(x.kind) && (x.pid === me || x.to === me));
+        if (f) popup(f);
       });
       return;
     } else if (m.t === 'err') toast(m.m);

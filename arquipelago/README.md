@@ -32,6 +32,8 @@ Se um celular ou o tablet cair, basta reabrir a página: a partida fica guardada
 
 ## Regras
 
+A cada jogada, uma janela no centro do tabuleiro explica o que vale naquela casa e quem paga quanto a quem.
+
 - Saldo inicial D$ 2.000; passar pelo ponto de partida rende D$ 250.
 - Terreno sem dono: compre ou ele vai a leilão entre todos.
 - Com os três terrenos de uma cor o aluguel dobra e você pode construir por igual: até 4 quiosques, depois um resort.

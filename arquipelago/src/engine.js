@@ -2,7 +2,7 @@
 // Funções puras sobre um objeto de estado serializável; o servidor é a única autoridade.
 
 import { SPACES, GROUPS, CARDS, RULES, PLAYER_STYLES, N, JAIL, idxOf, isBuyable, groupIdx, money } from '../public/shared/data.js';
-import { rentOf, ownsGroup } from '../public/shared/rent.js';
+import { rentOf, ownsGroup, rentWhy } from '../public/shared/rent.js';
 import { T, THEMES, setTheme } from '../public/shared/themes.js';
 export { rentOf };
 
@@ -153,22 +153,29 @@ function move(ctx, p, steps) {
 
 function land(ctx, p) {
   const s = ctx.s, sp = SPACES[p.pos], pr = s.props[p.pos];
+  // janela que explica a jogada para todos
+  const notice = (kind, extra = {}) => ctx.fx.push({ t: 'notice', kind, pid: p.id, idx: p.pos, ...extra });
   if (isBuyable(sp)) {
-    if (!pr.owner) { s.turn.buyIdx = p.pos; return; }
-    if (pr.owner === p.id) return;
+    if (!pr.owner) { s.turn.buyIdx = p.pos; notice('free'); return; }
+    if (pr.owner === p.id) { notice('own'); return; }
     const owner = P(s, pr.owner);
-    if (pr.mort) { say(ctx, `${sp.name} está hipotecada: ${p.name} não paga aluguel.`, p.id); return; }
+    if (pr.mort) { notice('mort', { to: owner.id }); say(ctx, `${sp.name} está hipotecada: ${p.name} não paga aluguel.`, p.id); return; }
     const dice = s.turn.dice ? s.turn.dice[0] + s.turn.dice[1] : 7;
     const rent = rentOf(s, p.pos, dice);
     say(ctx, `${p.name} parou em ${sp.name} e deve ${money(rent)} a ${owner.name}.`, p.id);
+    notice('rent', { to: owner.id, amount: rent, why: rentWhy(s, p.pos, dice), short: Math.max(0, rent - p.cash) });
     charge(ctx, p, rent, owner.id, `aluguel de ${sp.name}`);
   } else if (sp.type === 'tax') {
     say(ctx, `${p.name} paga a ${sp.name}: ${money(sp.amount)}.`, p.id);
+    notice('tax', { amount: sp.amount, short: Math.max(0, sp.amount - p.cash) });
     charge(ctx, p, sp.amount, null, sp.name);
   } else if (sp.type === 'card') {
     draw(ctx, p, sp.deck);
   } else if (sp.type === 'gojail') {
+    notice('gojail');
     sendToJail(ctx, p);
+  } else {
+    notice(sp.type); // partida, descanso ou só de visita
   }
 }
 

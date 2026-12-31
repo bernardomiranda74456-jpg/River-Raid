@@ -1,6 +1,6 @@
 // Tela do tabuleiro (tablet): só mostra o jogo; todas as ações vêm dos celulares.
-import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, artURL, hasArt, owned, netWorth, T, SPACES, GROUPS, RULES, money } from './common.js';
-import { N, JAIL, isBuyable } from '../shared/data.js';
+import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, noticeHTML, artURL, hasArt, owned, netWorth, T, SPACES, GROUPS, RULES, money } from './common.js';
+import { N, JAIL, isBuyable, noticeMs } from '../shared/data.js';
 
 const code = roomCode();
 const frame = $('#frame'), tokensEl = $('#tokens');
@@ -316,6 +316,12 @@ async function play(f, s, fast) {
     ov.innerHTML = `<div class="cardview ${f.deck}"><div class="k">${T.decks[f.deck][0].toUpperCase()}</div><div class="ico">${T.decks[f.deck][1]}</div><div class="tx">${esc(f.text)}</div><div class="who">${esc(who.name)}</div></div>`;
     ov.hidden = false;
     await sleep(3400 * k); ov.hidden = true;
+  } else if (f.t === 'notice') {
+    const ov = $('#ov-notice');
+    ov.innerHTML = noticeHTML(f, s); ov.hidden = false;
+    // fecha sozinha ou com um toque
+    await Promise.race([sleep(noticeMs(f.kind)), new Promise((r) => { ov.onclick = r; })]);
+    ov.hidden = true; ov.onclick = null;
   } else if (f.t === 'pay') {
     if (f.from) delta(f.from, -f.amount);
     if (f.to) delta(f.to, f.amount);
