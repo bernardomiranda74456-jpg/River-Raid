@@ -24,7 +24,7 @@ Abra `magnatas-teste.html` (na raiz do repositório) no navegador: tabuleiro e c
 ## Jogar
 
 1. No tablet, abra o endereço e escolha o mapa.
-2. Cada jogador lê o QR code com o celular e escolhe nome e peão. O primeiro a entrar é o banqueiro.
+2. Cada jogador escolhe nome e peão, entrando pelo QR code, pelo código da sala, por link ou, sem celular, em **Jogar neste iPad** (a carteira abre ao lado do tabuleiro na vez da pessoa). O primeiro a entrar é o banqueiro.
 3. O banqueiro toca em **Começar a partida**.
 
 O banco paga e cobra sozinho; o banqueiro tem um caixa manual para correções e regras da casa.

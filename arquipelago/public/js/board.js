@@ -149,10 +149,10 @@ function render() {
   // centro
   const t = s.turn, cp = t && s.players.find((p) => p.id === t.pid);
   $('#turn').innerHTML = s.phase === 'playing' ? `<span class="turn-pill" style="--pc:${styleOf(cp).color}"><em>${styleOf(cp).token}</em>Vez de ${esc(cp.name)}</span>` : '';
-  const hint = { roll: cp && cp.inJail ? `tente sair ${T.ofJail}` : 'lance os dados no seu celular', buy: 'comprar ou leiloar?', auction: 'leilão em andamento', debt: 'alguém precisa levantar dinheiro', end: 'encerre o turno no celular' };
+  const hint = { roll: cp && cp.inJail ? `tente sair ${T.ofJail}` : 'lance os dados na sua carteira', buy: 'comprar ou leiloar?', auction: 'leilão em andamento', debt: 'alguém precisa levantar dinheiro', end: 'encerre o turno na carteira' };
   $('#msg').textContent = s.phase === 'playing' ? hint[t.stage] : '';
 
-  renderLobby(); renderAuction(); renderWin();
+  renderLobby(); renderAuction(); renderWin(); followSeats();
   placeTokens();
 }
 
@@ -165,15 +165,90 @@ function renderLobby() {
   if (qrFor !== url) {
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     ov.innerHTML = `<div class="panel lobby"><div class="qr">${qr.createSvgTag({ scalable: true, margin: 0 })}</div>
-      <div><h2>Aponte a câmera do celular</h2><p>ou abra o endereço abaixo e digite a sala</p>
-      <div class="code">${s.code}</div><div class="url">${esc(location.host)}</div>
+      <div><h2>Aponte a câmera do celular</h2><p>Sem câmera? Abra no celular <b class="url">${esc(location.host)}</b> e digite a sala:</p>
+      <div class="code">${s.code}</div>
+      <div class="ways"><button data-way="link">🔗 Enviar link</button><button data-way="seat">👛 Jogar neste iPad</button></div>
       <div class="joined" id="joined"></div><p id="lobby-hint"></p></div></div>`;
     qrFor = url;
   }
   $('#joined').innerHTML = s.players.map((p) => `<span class="chip" style="--pc:${styleOf(p).color}"><em>${styleOf(p).token}</em>${esc(p.name)}</span>`).join('');
   const host = s.players.find((p) => p.id === s.hostId);
-  $('#lobby-hint').textContent = !s.players.length ? 'Quem entrar primeiro será o banqueiro.' : s.players.length < 2 ? 'Aguardando mais jogadores (mínimo 2)…' : `${host.name} (banqueiro) inicia a partida no celular.`;
+  $('[data-way=seat]').disabled = s.players.length >= RULES.maxPlayers;
+  $('#lobby-hint').textContent = !s.players.length ? 'Quem entrar primeiro será o banqueiro.' : s.players.length < 2 ? 'Aguardando mais jogadores (mínimo 2)…' : `${host.name} (banqueiro) inicia a partida na carteira.`;
 }
+async function shareLink() {
+  const url = `${location.origin}/carteira?sala=${S.code}`, btn = $('[data-way=link]');
+  if (navigator.share) { navigator.share({ title: T.game, text: `Entre na sala ${S.code}`, url }).catch(() => {}); return; }
+  try { await navigator.clipboard.writeText(url); btn.textContent = '✓ Link copiado'; } catch { btn.textContent = `Digite a sala ${S.code}`; }
+  setTimeout(() => { btn.textContent = '🔗 Enviar link'; }, 2500);
+}
+$('#ov-lobby').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-way]');
+  if (b) b.dataset.way === 'seat' ? newSeat() : shareLink();
+});
+
+// ---------- jogadores sem celular (carteira neste aparelho) ----------
+const SEATS = 'arq-lugares-' + code;
+const seats = new Map(); // lugar -> { frame, pid, act, busy, trade }
+let openSeat = null, auto = false, started = false, seatTimer;
+const saveSeats = () => localStorage.setItem(SEATS, JSON.stringify([...seats.keys()]));
+function addSeat(id) {
+  const frame = document.createElement('iframe');
+  frame.src = `/carteira?sala=${code}&lugar=${id}`; frame.title = 'Carteira'; frame.hidden = true;
+  $('#dframes').appendChild(frame);
+  seats.set(id, { frame, pid: null, act: false });
+  saveSeats();
+}
+function dropSeat(id) {
+  seats.get(id).frame.remove(); seats.delete(id); saveSeats();
+  localStorage.removeItem(`arq-${code}-${id}`);
+  if (openSeat === id) showSeat(null);
+}
+function newSeat() {
+  const empty = [...seats].find(([, s]) => !s.pid);
+  const id = empty ? empty[0] : Math.random().toString(36).slice(2, 8);
+  if (!empty) addSeat(id);
+  showSeat(id);
+}
+function showSeat(id, byItself = false) {
+  const left = openSeat;
+  openSeat = id; auto = byItself;
+  for (const [k, s] of seats) s.frame.hidden = k !== id;
+  $('#drawer').hidden = !id;
+  if (left && left !== id && seats.has(left) && !seats.get(left).pid) dropSeat(left); // desistiu antes de entrar
+  renderSeats();
+}
+function renderSeats() {
+  document.body.classList.toggle('has-seats', seats.size > 0);
+  const btns = S ? [...seats].map(([id, s]) => {
+    const p = S.players.find((x) => x.id === s.pid);
+    return p ? `<button data-seat="${id}" style="--pc:${styleOf(p).color}" class="${id === openSeat ? 'on' : ''}"><i>${styleOf(p).token}</i><span>${esc(p.name)}</span>${s.act || s.trade ? '<em></em>' : ''}</button>` : '';
+  }).join('') : '';
+  $('#dtabs').innerHTML = btns || '<b>Novo jogador</b>';
+  $('#seats').innerHTML = btns ? `<small>Carteiras neste iPad</small>${btns}` : '';
+}
+/** Abre a carteira de quem precisa jogar neste aparelho e devolve o placar quando a vez passa adiante. */
+function followSeats() {
+  const cur = openSeat && seats.get(openSeat);
+  if (S && S.phase === 'playing' && !started) { started = true; auto = true; } // saiu da sala de espera: a gaveta passa a seguir a vez
+  if (S && S.phase === 'playing') for (const [id, s] of [...seats]) if (s.known && !s.pid) dropSeat(id);
+  if (cur && (!cur.pid || cur.act || cur.busy)) return renderSeats();
+  const next = [...seats].find(([, s]) => s.act);
+  if (next && S.phase === 'playing') showSeat(next[0], true);
+  else if (cur && auto) showSeat(null);
+  else renderSeats();
+}
+window.addEventListener('message', (e) => {
+  const m = e.data;
+  if (e.origin !== location.origin || !m || m.arq !== 'lugar' || !seats.has(m.seat)) return;
+  const s = seats.get(m.seat);
+  Object.assign(s, { pid: m.pid, act: m.act, busy: m.busy, trade: m.trade, known: true });
+  if (!m.pid && openSeat !== m.seat) return dropSeat(m.seat), renderSeats();
+  clearTimeout(seatTimer); seatTimer = setTimeout(followSeats, 250);
+});
+for (const box of ['#seats', '#dtabs']) $(box).addEventListener('click', (e) => { const b = e.target.closest('[data-seat]'); if (b) showSeat(b.dataset.seat); });
+$('#dclose').addEventListener('click', () => showSeat(null));
+
 function renderAuction() {
   const ov = $('#ov-auction'), au = S.auction;
   ov.hidden = !au || busy;
@@ -192,7 +267,7 @@ function renderWin() {
   const w = S.players.find((p) => p.id === S.winner);
   const colors = ['#f4b83a', '#ff6b5e', '#6fd3de', '#57b86f', '#a855f7', '#fff'];
   ov.innerHTML = `<div class="confetti">${Array.from({ length: 60 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${colors[i % 6]};animation-duration:${2.5 + Math.random() * 3}s;animation-delay:${-Math.random() * 5}s"></i>`).join('')}</div>
-    <div class="panel win"><div class="tk">${w ? styleOf(w).token : T.emoji}</div><h2>${w ? esc(w.name) + ' venceu!' : 'Fim de jogo'}</h2><p>O banqueiro pode começar uma nova partida no celular.</p></div>`;
+    <div class="panel win"><div class="tk">${w ? styleOf(w).token : T.emoji}</div><h2>${w ? esc(w.name) + ' venceu!' : 'Fim de jogo'}</h2><p>O banqueiro pode começar uma nova partida.</p></div>`;
 }
 let deedTimer;
 function showDeed(i) {
@@ -280,6 +355,7 @@ async function main() {
   if (!(await openRoom(code))) { location.replace('/'); return; }
   localStorage.setItem('arq-board', code);
   buildBoard();
+  for (const id of JSON.parse(localStorage.getItem(SEATS) || '[]')) addSeat(id);
   connect(code, () => ({ role: 'board' }), (m) => { if (m.t === 'state') { queue.push(m); pump(); } },
     (on) => { const n = $('#net'); n.textContent = on ? 'conectado' : 'reconectando…'; n.classList.toggle('on', on); });
   // mantém a tela do tablet acesa durante a partida

@@ -3,12 +3,15 @@ import { $, esc, styleOf, roomCode, connect, openRoom, sleep, deedHTML, owned, n
 import { rentPreview } from './rent.js';
 
 const code = roomCode();
-const KEY = 'arq-' + code;
+// Jogador sem celular: a carteira abre dentro do tabuleiro (iPad), com identidade própria por lugar.
+const seat = (new URLSearchParams(location.search).get('lugar') || '').replace(/[^a-z0-9]/g, '').slice(0, 8);
+const KEY = 'arq-' + code + (seat && '-' + seat);
+if (seat) document.documentElement.classList.add('embed');
 const app = $('#app'), nav = $('#nav'), toastEl = $('#toast');
 let cred = JSON.parse(localStorage.getItem(KEY) || 'null') || {};
 let chain = Promise.resolve();
 let S = null, online = [], me = null, live = false, pendingRender = false, lastCash = null;
-const ui = { tab: 'home', open: null, name: localStorage.getItem('arq-name') || '', style: null, payTo: '', payAmt: '', bid: '', bankTo: '', bankAmt: '',
+const ui = { tab: 'home', open: null, name: (!seat && localStorage.getItem('arq-name')) || '', style: null, payTo: '', payAmt: '', bid: '', bankTo: '', bankAmt: '',
   trade: { to: '', give: [], want: [], giveCash: '', wantCash: '', giveCards: 0, wantCards: 0 } };
 
 const net = { send: () => false };
@@ -26,7 +29,7 @@ function viewJoin() {
   if (S.phase !== 'lobby') return `<h1>Partida em andamento</h1><p class="lead">A sala ${S.code} já começou e não aceita novos jogadores. Se você já estava jogando, abra este endereço no mesmo celular e navegador de antes.</p><a class="btn ghost" href="/">Voltar ao início</a>`;
   const taken = S.players.map((p) => p.style);
   if (ui.style == null || taken.includes(ui.style)) ui.style = PLAYER_STYLES.findIndex((_, i) => !taken.includes(i));
-  return `<h1>Sala ${S.code}</h1><p class="lead">Este celular será a sua carteira. Escolha um nome e um peão.</p>
+  return `<h1>Sala ${S.code}</h1><p class="lead">${seat ? 'Você vai jogar neste iPad.' : 'Este celular será a sua carteira.'} Escolha um nome e um peão.</p>
     <input class="field" data-bind="name" maxlength="14" placeholder="Seu nome" value="${esc(ui.name)}" autocomplete="off">
     <div class="styles">${PLAYER_STYLES.map((st, i) => `<button data-a="pickStyle" data-v="${i}" style="--c:${st.color}" class="${ui.style === i ? 'sel' : ''}" ${taken.includes(i) ? 'disabled' : ''}>${st.token}</button>`).join('')}</div>
     <button class="btn big gold" data-a="join">Entrar na sala</button>`;
@@ -42,7 +45,7 @@ function viewLobby() {
   return header() + `<div class="box"><h2>Seu peão</h2>
     <div class="styles">${PLAYER_STYLES.map((st, i) => `<button data-a="style" data-v="${i}" style="--c:${st.color}" class="${p.style === i ? 'sel' : ''}" ${taken.includes(i) ? 'disabled' : ''}>${st.token}</button>`).join('')}</div></div>
     <div class="box"><h2>Na sala (${S.players.length}/${RULES.maxPlayers})</h2>${people((x) => (host && x.id !== me ? `<button class="btn sm bad" style="flex:none" data-a="remove" data-v="${x.id}">Tirar</button>` : ''))}</div>
-    ${host ? `<button class="btn big go" data-a="start" ${S.players.length < 2 ? 'disabled' : ''}>Começar a partida</button><p class="lead">Você é o banqueiro: além da sua carteira, este celular controla o banco.</p>`
+    ${host ? `<button class="btn big go" data-a="start" ${S.players.length < 2 ? 'disabled' : ''}>Começar a partida</button><p class="lead">Você é o banqueiro: além da sua carteira, você controla o banco.</p>`
       : `<p class="lead">Aguardando ${esc(P(S.hostId).name)} (banqueiro) começar a partida…</p>`}`;
 }
 
@@ -211,13 +214,25 @@ function render() {
   }
   if (p && lastCash != null && lastCash !== p.cash) { const w = $('#wallet'); if (w) w.classList.add('flash'); }
   if (p) lastCash = p.cash;
+  if (seat) report();
+}
+
+/** Avisa o tabuleiro de quem é este lugar e se há algo a fazer; e mantém a jogada à vista na gaveta. */
+let lastAct = '';
+function report() {
+  const box = $('.act.mine'), h = box && box.querySelector('h3, .deed-head b');
+  window.parent.postMessage({ arq: 'lugar', seat, pid: me, act: !!(box || $('#callout')), busy: !!ui.rolling, trade: S.trades.some((t) => t.to === me) }, location.origin);
+  const key = h ? h.textContent + box.offsetHeight : '';
+  if (key === lastAct) return;
+  lastAct = key;
+  if (box) window.scrollTo(0, box.offsetTop + box.offsetHeight + 90 > window.innerHeight ? box.offsetTop - 10 : 0);
 }
 
 const num = (v) => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
 const HANDLERS = {
   tab: (v) => { ui.tab = v; ui.open = null; window.scrollTo(0, 0); },
   pickStyle: (v) => { ui.style = +v; },
-  join: () => { const name = ui.name.trim(); if (!name) return toast('Digite um nome.'); localStorage.setItem('arq-name', name); send('join', { name, style: ui.style }); },
+  join: () => { const name = ui.name.trim(); if (!name) return toast('Digite um nome.'); if (!seat) localStorage.setItem('arq-name', name); send('join', { name, style: ui.style }); },
   style: (v) => send('style', { style: +v }),
   start: () => send('start'),
   rematch: () => send('rematch'),
@@ -280,7 +295,7 @@ async function main() {
         if (S && m.board && m.fx.some((f) => f.t === 'dice')) {
           ui.rolling = true; render();
           const steps = m.fx.reduce((n, f) => n + (f.t === 'move' ? Math.abs(f.steps) : 0), 0);
-          await sleep(1800 + steps * 190 + m.fx.filter((f) => f.t === 'card').length * 3000);
+          await sleep(1800 + steps * 190 + m.fx.filter((f) => f.t === 'card').length * 4000);
           ui.rolling = false;
         }
         S = m.s; online = m.online; render();
